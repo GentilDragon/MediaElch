@@ -8,7 +8,9 @@
 
 #include <QFileDialog>
 #include <QMessageBox>
-#include <string>
+
+static const QString KEY_EXPORT_DIR = "ExportDialog/ExportDir";
+const QString ExportDialog::KEY_VIDEOS_URL = "ExportDialog/VideosURL";
 
 ExportDialog::ExportDialog(QWidget* parent) : QDialog(parent), ui(new Ui::ExportDialog)
 {
@@ -18,6 +20,10 @@ ExportDialog::ExportDialog(QWidget* parent) : QDialog(parent), ui(new Ui::Export
 #else
     setWindowFlags((windowFlags() & ~Qt::WindowType_Mask) | Qt::Dialog);
 #endif
+
+    auto *settings = Settings::instance()->settings();
+    ui->videosURL->setText(settings->value(KEY_VIDEOS_URL, "").toString());
+    ui->exportDir->setText(settings->value(KEY_EXPORT_DIR, "").toString());
 }
 
 ExportDialog::~ExportDialog()
@@ -30,7 +36,8 @@ int ExportDialog::exec()
     resetProgress();
 
     QVector<ExportTemplate*> templates = ExportTemplateLoader::instance()->installedTemplates();
-    ui->btnExport->setEnabled(!templates.isEmpty());
+    ui->btnExport->setEnabled(!templates.isEmpty() && 
+        !ui->exportDir->text().isEmpty() && QDir(ui->exportDir->text()).exists());
 
     if (templates.isEmpty()) {
         ui->message->setErrorMessage(tr("You need to install at least one theme."));
@@ -49,9 +56,32 @@ int ExportDialog::exec()
     return QDialog::exec();
 }
 
+void ExportDialog::saveSettings() const
+{
+    auto *settings = Settings::instance()->settings();
+    settings->setValue(KEY_VIDEOS_URL, ui->videosURL->text());
+    settings->setValue(KEY_EXPORT_DIR, ui->exportDir->text());
+    settings->sync();
+}
+
 void ExportDialog::onBtnExport()
 {
     resetProgress();
+    saveSettings();
+
+    auto videosUrl = Settings::instance()->settings()->value(KEY_VIDEOS_URL, "").toString();
+    if (!videosUrl.isEmpty()) {
+        
+        QUrl url(videosUrl, QUrl::StrictMode);
+        if (!url.isValid()
+            || url.isRelative()
+            || (url.scheme() != "http" && url.scheme() != "https")
+            || url.host().isEmpty()) {
+
+            ui->message->setErrorMessage(tr("Invalid URL for videos."));
+            return;
+        }
+    }
 
     auto sections = sectionsToExport();
     if (sections.isEmpty()) {
@@ -65,12 +95,7 @@ void ExportDialog::onBtnExport()
         return;
     }
 
-    QString location = QFileDialog::getExistingDirectory(this, tr("Export directory"), QDir::homePath());
-    if (location.isEmpty()) {
-        ui->message->setErrorMessage(tr("Export aborted. No directory was selected."));
-        return;
-    }
-
+    QString location = ui->exportDir->text();
     QDir dir(location);
     QString subDir =
         QStringLiteral("MediaElch Export %1").arg(QDateTime::currentDateTime().toString("yyyy-MM-dd hh-mm-ss"));
@@ -103,8 +128,24 @@ void ExportDialog::onBtnExport()
 
 void ExportDialog::onBtnClose()
 {
+    saveSettings();
+
     m_canceled = true;
     QDialog::reject();
+}
+
+void ExportDialog::onSelectDir()
+{
+    QString location = QFileDialog::getExistingDirectory(this, tr("Export directory"), ui->exportDir->text());
+    if (!location.isEmpty()) {
+        ui->exportDir->setText(location);
+    }
+}
+
+void ExportDialog::onExportDirChanged()
+{
+    ui->btnExport->setEnabled(!ui->exportDir->text().isEmpty() && 
+        QDir(ui->exportDir->text()).exists());
 }
 
 void ExportDialog::onThemeChanged()

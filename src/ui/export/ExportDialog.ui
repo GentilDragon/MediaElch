@@ -3,20 +3,20 @@
  <class>ExportDialog</class>
  <widget class="QDialog" name="ExportDialog">
   <property name="windowModality">
-   <enum>Qt::WindowModality::WindowModal</enum>
+   <enum>Qt::WindowModal</enum>
   </property>
   <property name="geometry">
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>400</width>
-    <height>300</height>
+    <width>550</width>
+    <height>350</height>
    </rect>
   </property>
   <property name="minimumSize">
    <size>
-    <width>400</width>
-    <height>300</height>
+    <width>550</width>
+    <height>350</height>
    </size>
   </property>
   <property name="windowTitle">
@@ -92,6 +92,60 @@
        </property>
       </widget>
      </item>
+     <item row="4" column="0">
+      <widget class="QLabel" name="label">
+       <property name="text">
+        <string>Videos play URL</string>
+       </property>
+      </widget>
+     </item>
+     <item row="4" column="1">
+      <widget class="QLineEdit" name="videosURL">
+       <property name="toolTip">
+        <string>Si définie, URL de base d'accès aux fichiers (lecture)</string>
+       </property>
+      </widget>
+     </item>
+     <item row="5" column="0">
+      <widget class="QLabel" name="label_2">
+       <property name="text">
+        <string>Export directory</string>
+       </property>
+      </widget>
+     </item>
+     <item row="5" column="1">
+      <layout class="QHBoxLayout" name="horizontalLayout_2">
+       <item>
+        <widget class="QLineEdit" name="exportDir">
+         <property name="minimumSize">
+          <size>
+           <width>0</width>
+           <height>0</height>
+          </size>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="selectDir">
+         <property name="toolTip">
+          <string>Choisir un dossier</string>
+         </property>
+         <property name="layoutDirection">
+          <enum>Qt::LeftToRight</enum>
+         </property>
+         <property name="text">
+          <string/>
+         </property>
+         <property name="icon">
+          <iconset theme="file-manager"/>
+         </property>
+         <property name="flat">
+          <bool>false</bool>
+         </property>
+        </widget>
+       </item>
+      </layout>
+     </item>
     </layout>
    </item>
    <item>
@@ -156,8 +210,8 @@
    <slot>onBtnExport()</slot>
    <hints>
     <hint type="sourcelabel">
-     <x>275</x>
-     <y>260</y>
+     <x>510</x>
+     <y>289</y>
     </hint>
     <hint type="destinationlabel">
      <x>164</x>
@@ -188,12 +242,44 @@
    <slot>onBtnClose()</slot>
    <hints>
     <hint type="sourcelabel">
-     <x>50</x>
-     <y>260</y>
+     <x>60</x>
+     <y>289</y>
     </hint>
     <hint type="destinationlabel">
      <x>164</x>
      <y>144</y>
+    </hint>
+   </hints>
+  </connection>
+  <connection>
+   <sender>selectDir</sender>
+   <signal>clicked()</signal>
+   <receiver>ExportDialog</receiver>
+   <slot>onSelectDir()</slot>
+   <hints>
+    <hint type="sourcelabel">
+     <x>459</x>
+     <y>217</y>
+    </hint>
+    <hint type="destinationlabel">
+     <x>17</x>
+     <y>116</y>
+    </hint>
+   </hints>
+  </connection>
+  <connection>
+   <sender>exportDir</sender>
+   <signal>textChanged(QString)</signal>
+   <receiver>ExportDialog</receiver>
+   <slot>onExportDirChanged()</slot>
+   <hints>
+    <hint type="sourcelabel">
+     <x>295</x>
+     <y>211</y>
+    </hint>
+    <hint type="destinationlabel">
+     <x>449</x>
+     <y>33</y>
     </hint>
    </hints>
   </connection>
@@ -202,5 +288,7 @@
   <slot>onBtnExport()</slot>
   <slot>onThemeChanged()</slot>
   <slot>onBtnClose()</slot>
+  <slot>onSelectDir()</slot>
+  <slot>onExportDirChanged()</slot>
  </slots>
 </ui>

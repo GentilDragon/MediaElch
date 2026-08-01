@@ -13,7 +13,6 @@
 namespace Ui {
 class ExportDialog;
 }
-
 class ExportDialog : public QDialog
 {
     Q_OBJECT
@@ -22,6 +21,8 @@ public:
     explicit ExportDialog(QWidget* parent = nullptr);
     ~ExportDialog() override;
 
+    static const QString KEY_VIDEOS_URL;
+
 public slots:
     int exec() override;
 
@@ -29,6 +30,8 @@ private slots:
     void onBtnExport();
     void onThemeChanged();
     void onBtnClose();
+    void onSelectDir();
+    void onExportDirChanged();
 
 private:
     /// Resets the export progress, i.e. clears all messages and resets the progress bar
@@ -42,6 +45,8 @@ private:
     QVector<ExportTemplate::ExportSection> sectionsToExport() const;
     /// Get the number of items in the user's library. Only counts items if the corresponding section is given.
     int libraryItemCount(const QVector<ExportTemplate::ExportSection>& sections) const;
+    /// Save the current settings (export directory, videos URL) to the settings file.
+    void saveSettings() const;
 
     Ui::ExportDialog* ui = nullptr;
     std::atomic_bool m_canceled{false};

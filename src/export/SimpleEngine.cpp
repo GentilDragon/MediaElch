@@ -7,6 +7,7 @@
 #include "globals/Manager.h"
 #include "log/Log.h"
 #include "media/StreamDetails.h"
+#include "ui/export/ExportDialog.h"
 
 #include <QApplication>
 #include <QEventLoop>
@@ -140,10 +141,15 @@ void SimpleEngine::replaceVars(QString& m, Movie* movie, bool subDir)
         "{{ MOVIE.DATE_ADDED }}", movie->dateAdded().isValid() ? movie->dateAdded().toString("yyyy-MM-dd hh:mm") : "");
     m.replace("{{ MOVIE.FILE_LAST_MODIFIED }}",
         movie->fileLastModified().isValid() ? movie->fileLastModified().toString("yyyy-MM-dd hh:mm") : "");
-    m.replace("{{ MOVIE.FILENAME }}", (!movie->files().isEmpty()) ? movie->files().first().toString() : "");
     if (!movie->files().isEmpty()) {
-        QFileInfo fi(movie->files().first().toString());
+
+        auto movieFile = movie->files().first().toString();
+        QFileInfo fi(movieFile);
+        QString videosUrl = Settings::instance()->settings()->value(ExportDialog::KEY_VIDEOS_URL, "").toString();
+
         m.replace("{{ MOVIE.DIR }}", fi.absolutePath());
+        m.replace("{{ MOVIE.FILENAME }}", videosUrl.isEmpty() ? movieFile :
+            fi.fileName().prepend(videosUrl + (videosUrl.endsWith('/') ? "" : "/")));
     } else {
         m.replace("{{ MOVIE.DIR }}", "");
     }
@@ -155,11 +161,13 @@ void SimpleEngine::replaceVars(QString& m, Movie* movie, bool subDir)
 
     QStringList actorNames;
     QStringList actorRoles;
+    QStringList actorThumbs;
     for (const Actor* actor : movie->actors()) {
         actorNames << actor->name;
         actorRoles << actor->role;
+        actorThumbs << actor->thumb;
     }
-    replaceMultiBlock(m, "ACTORS", {"ACTOR.NAME", "ACTOR.ROLE"}, QVector<QStringList>() << actorNames << actorRoles);
+    replaceMultiBlock(m, "ACTORS", {"ACTOR.NAME", "ACTOR.ROLE", "ACTOR.THUMB"}, QVector<QStringList>() << actorNames << actorRoles << actorThumbs);
 
     replaceStreamDetailsVars(m, movie->streamDetails());
     replaceImages(m, subDir, movie);
