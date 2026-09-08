@@ -9,6 +9,8 @@
 #include <QProcess>
 #include <QRegularExpression>
 
+#include <algorithm>
+
 StreamDetails::StreamDetails(QObject* parent, mediaelch::FileList files) :
     QObject(parent),
     m_files(std::move(files)),
@@ -346,9 +348,7 @@ int StreamDetails::audioChannels() const
 {
     int channels = 0;
     for (int c : m_availableChannels) {
-        if (c > channels) {
-            channels = c;
-        }
+        channels = std::max(channels, c);
     }
     return channels;
 }

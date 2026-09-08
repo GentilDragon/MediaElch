@@ -7,7 +7,7 @@
 #include <QDir>
 #include <QStringList>
 
-ExportTemplate::ExportTemplate(QObject* parent) : QObject(parent)
+ExportTemplate::ExportTemplate(QObject* parent) : QObject(parent), m_fileExt("html")
 {
 }
 
@@ -83,6 +83,19 @@ void ExportTemplate::setMediaElchVersionMax(mediaelch::VersionInfo maxVersion)
 void ExportTemplate::setDirectory(mediaelch::DirectoryPath templateDirectory)
 {
     m_directory = templateDirectory;
+}
+
+void ExportTemplate::setFileExt(QString fileExt)
+{
+    if (fileExt.startsWith('.')) {
+        fileExt = fileExt.mid(1);
+    }
+    m_fileExt = fileExt.isEmpty() ? QStringLiteral("html") : fileExt;
+}
+
+const QString& ExportTemplate::fileExt() const
+{
+    return m_fileExt;
 }
 
 const QVector<ExportTemplate::ExportSection>& ExportTemplate::exportSections()
@@ -225,16 +238,17 @@ QString ExportTemplate::getTemplate(ExportTemplate::ExportSection section)
         shortLocale = locale.split("_").at(0);
     }
 
+    const QString fileExt = QStringLiteral(".%1").arg(m_fileExt);
     QString templateFile;
-    if (QFileInfo::exists(QString{getTemplateLocation().toString() + "/%1_%2.html"}.arg(baseName).arg(locale))) {
-        templateFile = QString{getTemplateLocation().toString() + "/%1_%2.html"}.arg(baseName).arg(locale);
+    if (QFileInfo::exists(QString{getTemplateLocation().toString() + "/%1_%2%3"}.arg(baseName).arg(locale).arg(fileExt))) {
+        templateFile = QString{getTemplateLocation().toString() + "/%1_%2%3"}.arg(baseName).arg(locale).arg(fileExt);
 
     } else if (QFileInfo::exists(
-                   QString{getTemplateLocation().toString() + "/%1_%2.html"}.arg(baseName).arg(shortLocale))) {
-        templateFile = QString{getTemplateLocation().toString() + "/%1_%2.html"}.arg(baseName).arg(shortLocale);
+                   QString{getTemplateLocation().toString() + "/%1_%2%3"}.arg(baseName).arg(shortLocale).arg(fileExt))) {
+        templateFile = QString{getTemplateLocation().toString() + "/%1_%2%3"}.arg(baseName).arg(shortLocale).arg(fileExt);
 
-    } else if (QFileInfo::exists(getTemplateLocation().toString() + QStringLiteral("/%1.html").arg(baseName))) {
-        templateFile = getTemplateLocation().toString() + QStringLiteral("/%1.html").arg(baseName);
+    } else if (QFileInfo::exists(getTemplateLocation().toString() + QStringLiteral("/%1%2").arg(baseName).arg(fileExt))) {
+        templateFile = getTemplateLocation().toString() + QStringLiteral("/%1%2").arg(baseName).arg(fileExt);
     }
 
     if (templateFile.isEmpty()) {
@@ -261,13 +275,14 @@ mediaelch::DirectoryPath ExportTemplate::getTemplateLocation()
 
 void ExportTemplate::copyTo(mediaelch::DirectoryPath path)
 {
+    const QString fileExt = QStringLiteral(".%1").arg(m_fileExt);
     QStringList excludes{"metadata.xml", //
-        "movies.html",                   //
-        "movies",                        //
-        "concerts.html",                 //
-        "concerts",                      //
-        "tvshows.html",                  //
-        "tvshows",                       //
+        QStringLiteral("movies%1").arg(fileExt), //
+        "movies",                               //
+        QStringLiteral("concerts%1").arg(fileExt), //
+        "concerts",                             //
+        QStringLiteral("tvshows%1").arg(fileExt), //
+        "tvshows",                              //
         "episode"};
 
     QDir templateDir(getTemplateLocation().dir());

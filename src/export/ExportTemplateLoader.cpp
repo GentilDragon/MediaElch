@@ -399,6 +399,8 @@ ExportTemplate* parseTemplate(QXmlStreamReader& xml, QObject* parent)
 
         } else if (xml.name() == QLatin1String("file")) {
             exportTemplate->setRemoteFile(xml.readElementText().trimmed());
+        } else if (xml.name() == QLatin1String("file-ext")) {
+            exportTemplate->setFileExt(xml.readElementText().trimmed());
         } else if (xml.name() == QLatin1String("checksum")) {
             if (xml.attributes().value("format") != QLatin1String("sha256")) {
                 // Assume name is set first. If not, its just an empty string.

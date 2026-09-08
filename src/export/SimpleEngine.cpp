@@ -41,6 +41,7 @@ SimpleEngine::SimpleEngine(ExportTemplate& exportTemplate,
 
 void SimpleEngine::exportMovies(QVector<Movie*> movies)
 {
+    const QString fileExt = QStringLiteral(".") + m_template->fileExt();
     std::sort(movies.begin(), movies.end(), Movie::lessThan);
     QString listContent = m_template->getTemplate(ExportTemplate::ExportSection::Movies);
     QString itemContent = m_template->getTemplate(ExportTemplate::ExportSection::Movie);
@@ -76,7 +77,7 @@ void SimpleEngine::exportMovies(QVector<Movie*> movies)
         if (!itemContent.isEmpty()) {
             QString movieTemplate = itemContent;
             replaceVars(movieTemplate, movie, true);
-            QFile file(m_dir.path() + QStringLiteral("/movies/%1.html").arg(movie->movieId()));
+            QFile file(m_dir.path() + QStringLiteral("/movies/%1%2").arg(movie->movieId()).arg(fileExt));
             if (file.open(QFile::WriteOnly | QFile::Text)) {
                 file.write(movieTemplate.toUtf8());
                 file.close();
@@ -92,7 +93,7 @@ void SimpleEngine::exportMovies(QVector<Movie*> movies)
         listContent.replace(listMovieBlock, movieList.join("\n"));
     }
 
-    QFile file(m_dir.path() + "/movies.html");
+    QFile file(m_dir.path() + QStringLiteral("/movies%1").arg(fileExt));
     if (file.open(QFile::WriteOnly | QFile::Text)) {
         file.write(listContent.toUtf8());
         file.close();
@@ -101,8 +102,9 @@ void SimpleEngine::exportMovies(QVector<Movie*> movies)
 
 void SimpleEngine::replaceVars(QString& m, Movie* movie, bool subDir)
 {
+    const QString fileExt = QStringLiteral(".") + m_template->fileExt();
     m.replace("{{ MOVIE.ID }}", QString::number(movie->movieId(), 'f', 0));
-    m.replace("{{ MOVIE.LINK }}", QString("movies/%1.html").arg(movie->movieId()));
+    m.replace("{{ MOVIE.LINK }}", QString("movies/%1%2").arg(movie->movieId()).arg(fileExt));
     m.replace("{{ MOVIE.IMDB_ID }}", movie->imdbId().toString());
     m.replace("{{ MOVIE.TMDB_ID }}", movie->tmdbId().toString());
     m.replace("{{ MOVIE.TITLE }}", movie->title().toHtmlEscaped());
@@ -175,6 +177,7 @@ void SimpleEngine::replaceVars(QString& m, Movie* movie, bool subDir)
 
 void SimpleEngine::exportConcerts(QVector<Concert*> concerts)
 {
+    const QString fileExt = QStringLiteral(".") + m_template->fileExt();
     std::sort(concerts.begin(), concerts.end(), Concert::lessThan);
     QString listContent = m_template->getTemplate(ExportTemplate::ExportSection::Concerts);
     QString itemContent = m_template->getTemplate(ExportTemplate::ExportSection::Concert);
@@ -204,7 +207,7 @@ void SimpleEngine::exportConcerts(QVector<Concert*> concerts)
 
         QString concertTemplate = itemContent;
         replaceVars(concertTemplate, concert, QString::number(counter), true);
-        QFile file(m_dir.path() + QString("/concerts/%1.html").arg(counter));
+        QFile file(m_dir.path() + QStringLiteral("/concerts/%1%2").arg(counter).arg(fileExt));
         if (file.open(QFile::WriteOnly | QFile::Text)) {
             file.write(concertTemplate.toUtf8());
             file.close();
@@ -219,7 +222,7 @@ void SimpleEngine::exportConcerts(QVector<Concert*> concerts)
 
     listContent.replace(listConcertBlock, concertList.join("\n"));
 
-    QFile file(m_dir.path() + "/concerts.html");
+    QFile file(m_dir.path() + QStringLiteral("/concerts%1").arg(fileExt));
     if (file.open(QFile::WriteOnly | QFile::Text)) {
         file.write(listContent.toUtf8());
         file.close();
@@ -228,8 +231,9 @@ void SimpleEngine::exportConcerts(QVector<Concert*> concerts)
 
 void SimpleEngine::replaceVars(QString& m, const Concert* concert, const QString& id, bool subDir)
 {
+    const QString fileExt = QStringLiteral(".") + m_template->fileExt();
     m.replace("{{ CONCERT.ID }}", id);
-    m.replace("{{ CONCERT.LINK }}", QString("concerts/%1.html").arg(id));
+    m.replace("{{ CONCERT.LINK }}", QString("concerts/%1%2").arg(id).arg(fileExt));
     m.replace("{{ CONCERT.TITLE }}", concert->title().toHtmlEscaped());
     m.replace("{{ CONCERT.ARTIST }}", concert->artists().join(", ").toHtmlEscaped());
     m.replace("{{ CONCERT.ALBUM }}", concert->album().toHtmlEscaped());
@@ -271,6 +275,7 @@ void SimpleEngine::replaceVars(QString& m, const Concert* concert, const QString
 
 void SimpleEngine::exportTvShows(QVector<TvShow*> shows)
 {
+    const QString fileExt = QStringLiteral(".") + m_template->fileExt();
     std::sort(shows.begin(), shows.end(), TvShow::lessThan);
     QString listContent = m_template->getTemplate(ExportTemplate::ExportSection::TvShows);
     QString itemContent = m_template->getTemplate(ExportTemplate::ExportSection::TvShow);
@@ -303,7 +308,7 @@ void SimpleEngine::exportTvShows(QVector<TvShow*> shows)
         {
             QString showTemplate = itemContent;
             replaceVars(showTemplate, show, true);
-            QFile file(m_dir.path() + QString("/tvshows/%1.html").arg(show->showId()));
+            QFile file(m_dir.path() + QStringLiteral("/tvshows/%1%2").arg(show->showId()).arg(fileExt));
             if (file.open(QFile::WriteOnly | QFile::Text)) {
                 file.write(showTemplate.toUtf8());
                 file.close();
@@ -327,7 +332,7 @@ void SimpleEngine::exportTvShows(QVector<TvShow*> shows)
             }
             QString episodeTemplate = episodeContent;
             replaceVars(episodeTemplate, episode, true);
-            QFile file(m_dir.path() + QString("/episodes/%1.html").arg(episode->episodeId()));
+            QFile file(m_dir.path() + QStringLiteral("/episodes/%1%2").arg(episode->episodeId()).arg(fileExt));
             if (file.open(QFile::WriteOnly | QFile::Text)) {
                 file.write(episodeTemplate.toUtf8());
                 file.close();
@@ -339,7 +344,7 @@ void SimpleEngine::exportTvShows(QVector<TvShow*> shows)
 
     listContent.replace(listTvShowBlock, tvShowList.join("\n"));
 
-    QFile file(m_dir.path() + "/tvshows.html");
+    QFile file(m_dir.path() + QStringLiteral("/tvshows%1").arg(fileExt));
     if (file.open(QFile::WriteOnly | QFile::Text)) {
         file.write(listContent.toUtf8());
         file.close();
@@ -348,8 +353,9 @@ void SimpleEngine::exportTvShows(QVector<TvShow*> shows)
 
 void SimpleEngine::replaceVars(QString& m, const TvShow* show, bool subDir)
 {
+    const QString fileExt = QStringLiteral(".") + m_template->fileExt();
     m.replace("{{ TVSHOW.ID }}", QString::number(show->showId(), 'f', 0));
-    m.replace("{{ TVSHOW.LINK }}", QString("tvshows/%1.html").arg(show->showId()));
+    m.replace("{{ TVSHOW.LINK }}", QString("tvshows/%1%2").arg(show->showId()).arg(fileExt));
     m.replace("{{ TVSHOW.IMDB_ID }}", show->imdbId().toString());
     m.replace("{{ TVSHOW.TITLE }}", show->title().toHtmlEscaped());
     m.replace("{{ TVSHOW.SORTTITLE }}", show->sortTitle().toHtmlEscaped());
@@ -443,9 +449,10 @@ void SimpleEngine::replaceVars(QString& m, const TvShow* show, bool subDir)
 
 void SimpleEngine::replaceVars(QString& m, const TvShowEpisode* episode, bool subDir)
 {
+    const QString fileExt = QStringLiteral(".") + m_template->fileExt();
     m.replace("{{ SHOW.TITLE }}", episode->tvShow()->title().toHtmlEscaped());
-    m.replace("{{ SHOW.LINK }}", QString("../tvshows/%1.html").arg(episode->tvShow()->showId()));
-    m.replace("{{ EPISODE.LINK }}", QString("../episodes/%1.html").arg(episode->episodeId()));
+    m.replace("{{ SHOW.LINK }}", QString("../tvshows/%1%2").arg(episode->tvShow()->showId()).arg(fileExt));
+    m.replace("{{ EPISODE.LINK }}", QString("../episodes/%1%2").arg(episode->episodeId()).arg(fileExt));
     m.replace("{{ EPISODE.TITLE }}", episode->title().toHtmlEscaped());
     m.replace("{{ EPISODE.SEASON }}", episode->seasonString().toHtmlEscaped());
     m.replace("{{ EPISODE.EPISODE }}", episode->episodeString().toHtmlEscaped());

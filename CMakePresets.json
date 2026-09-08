@@ -7,6 +7,8 @@
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/${presetName}",
       "cacheVariables": {
+        "QT_INSTALL_PREFIX": "/usr",
+        "QT_HOST_BINS": "/usr/lib/qt5/bin",
         "CMAKE_BUILD_TYPE": "Release",
         "ENABLE_COLOR_OUTPUT": "ON",
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
@@ -18,7 +20,14 @@
       "displayName": "Debug",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/${presetName}",
+      "vendor": {
+        "qt-cpp": {
+          "VSCODE_QT_INSTALLATION": "/usr"
+        }
+      },
       "cacheVariables": {
+        "QT_INSTALL_PREFIX": "/usr",
+        "QT_HOST_BINS": "/usr/lib/qt5/bin",
         "CMAKE_BUILD_TYPE": "Debug",
         "ENABLE_TESTS": "ON",
         "ENABLE_COLOR_OUTPUT": "ON",

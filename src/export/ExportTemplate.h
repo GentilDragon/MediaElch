@@ -45,6 +45,7 @@ public:
     const QString& remoteFile() const;
     const QString& remoteFileChecksum() const;
     const QVector<ExportTemplate::ExportSection>& exportSections();
+    const QString& fileExt() const;
     const QMap<QString, QString>& descriptions() const;
     QString getTemplate(ExportTemplate::ExportSection section);
     mediaelch::DirectoryPath getTemplateLocation();
@@ -72,6 +73,8 @@ public:
     /// Set the directory this template exists in.
     /// Default is MediaElch's data directory + "export_themes" + identifier.
     void setDirectory(mediaelch::DirectoryPath templateDirectory);
+    /// Set handled file extension
+    void setFileExt(QString fileExt);
 
     static bool lessThan(ExportTemplate* a, ExportTemplate* b);
 
@@ -92,6 +95,7 @@ private:
     mediaelch::VersionInfo m_mediaelchMinVersion;
     mediaelch::VersionInfo m_mediaelchMaxVersion;
     mediaelch::DirectoryPath m_directory;
+    QString m_fileExt;
 
     bool copyDir(const QString& srcPath, const QString& dstPath);
 };
