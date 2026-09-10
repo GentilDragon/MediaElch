@@ -47,6 +47,7 @@ TEST_CASE("Simple HTML export", "[export][simple]")
     exportTemplate.setIdentifier("test-template");
     exportTemplate.addDescription("en", "Export Template for Testing");
     exportTemplate.setDirectory(mediaelch::DirectoryPath(exportDir("simple")));
+    exportTemplate.setFileExt("htm");
 
     std::atomic_bool cancelFlag{false};
 
@@ -55,11 +56,11 @@ TEST_CASE("Simple HTML export", "[export][simple]")
 
     // just some basic checks
     // @todo better export tests
-    QString moviesHtml = test::readTempFile("export/simple/movies.html");
+    QString moviesHtml = test::readTempFile("export/simple/movies.htm");
 
     SECTION("contains list of movies")
     {
-        CHECK(moviesHtml.contains("<a href=\"movies/3.html\">"));
+        CHECK(moviesHtml.contains("<a href=\"movies/3.htm\">"));
         CHECK(moviesHtml.contains("Guardians of the Galaxy"));
         CHECK(moviesHtml.contains("() | Rating: n/a")); // empty year, no rating
     }
