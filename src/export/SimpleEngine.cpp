@@ -109,6 +109,7 @@ void SimpleEngine::replaceVars(QString& m, Movie* movie, bool subDir)
     m.replace("{{ MOVIE.TMDB_ID }}", movie->tmdbId().toString());
     m.replace("{{ MOVIE.TITLE }}", movie->title().toHtmlEscaped());
     m.replace("{{ MOVIE.YEAR }}", movie->released().isValid() ? movie->released().toString("yyyy") : "");
+    m.replace("{{ MOVIE.DATE }}", movie->released().isValid() ? movie->released().toString("yyyy-MM-dd") : "");
     m.replace("{{ MOVIE.ORIGINAL_TITLE }}", movie->originalTitle().toHtmlEscaped());
     m.replace("{{ MOVIE.PLOT }}", movie->overview().toHtmlEscaped().replace("\n", "<br />"));
     m.replace("{{ MOVIE.PLOT_SIMPLE }}", movie->outline().toHtmlEscaped().replace("\n", "<br />"));
