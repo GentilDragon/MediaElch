@@ -9,6 +9,7 @@
 #include "log/Log.h"
 #include "media/ImageCache.h"
 #include "media/ImageCapture.h"
+#include "media/MediaInfoFile.h"
 #include "scrapers/movie/custom/CustomMovieScraper.h"
 #include "ui/UiUtils.h"
 #include "ui/image/ImageDialog.h"
@@ -47,14 +48,14 @@ MovieWidget::MovieWidget(QWidget* parent) : QWidget(parent), ui(new Ui::MovieWid
     ui->localTrailer->setVisible(false);
     ui->badgeWatched->setBadgeType(Badge::Type::BadgeInfo);
 
-#ifndef Q_OS_MAC
+#ifndef Q_OS_MACOS
     QFont nameFont = ui->movieName->font();
     nameFont.setPointSize(nameFont.pointSize() - 4);
     ui->movieName->setFont(nameFont);
 #endif
 
     QFont font = ui->labelBanner->font();
-#ifndef Q_OS_MAC
+#ifndef Q_OS_MACOS
     font.setPointSize(font.pointSize() - 1);
 #else
     font.setPointSize(font.pointSize() - 2);
@@ -233,7 +234,7 @@ MovieWidget::~MovieWidget()
  */
 void MovieWidget::resizeEvent(QResizeEvent* event)
 {
-    m_savingWidget->move(size().width() / 2 - m_savingWidget->width(), height() / 2 - m_savingWidget->height());
+    m_savingWidget->move((size().width() / 2) - m_savingWidget->width(), (height() / 2) - m_savingWidget->height());
     QWidget::resizeEvent(event);
 }
 
@@ -623,7 +624,7 @@ void MovieWidget::updateMovieInfo()
     ui->actors->setMovie(m_movie);
 
     // Ratings
-    ui->ratings->setRatings(&(m_movie->ratings()));
+    ui->ratings->setRatings(&m_movie->ratings());
 
     // Subtitles
     ui->subtitles->blockSignals(true);
@@ -688,13 +689,15 @@ void MovieWidget::updateMovieInfo()
     ui->stereoMode->setEnabled(m_movie->streamDetailsLoaded());
     ui->hdrType->setEnabled(m_movie->streamDetailsLoaded());
 
-    updateImages({ImageType::MoviePoster,
+    updateImages({
+        ImageType::MoviePoster,
         ImageType::MovieBackdrop,
         ImageType::MovieLogo,
         ImageType::MovieCdArt,
         ImageType::MovieClearArt,
         ImageType::MovieBanner,
-        ImageType::MovieThumb});
+        ImageType::MovieThumb,
+    });
 
     ui->fanarts->setImages(m_movie->images().extraFanarts(Manager::instance()->mediaCenterInterface()));
 
@@ -914,6 +917,7 @@ void MovieWidget::saveInformation()
 
     m_savingWidget->show();
     if (movies.count() > 1) {
+        bool allSaved = true;
         int counter = 0;
         const int moviesToSave = qsizetype_to_int(movies.count());
 
@@ -926,7 +930,10 @@ void MovieWidget::saveInformation()
                 NotificationBox::instance()->progressBarProgress(
                     counter, moviesToSave, Constants::MovieWidgetProgressMessageId);
                 QApplication::processEvents();
-                movie->controller()->saveData(Manager::instance()->mediaCenterInterface());
+                if (!movie->controller()->saveData(Manager::instance()->mediaCenterInterface())) {
+                    allSaved = false;
+                    continue;
+                }
                 movie->controller()->loadData(Manager::instance()->mediaCenterInterface(), true);
                 if (m_movie == movie) {
                     updateMovieInfo();
@@ -934,18 +941,26 @@ void MovieWidget::saveInformation()
             }
         }
         NotificationBox::instance()->hideProgressBar(Constants::MovieWidgetProgressMessageId);
-        NotificationBox::instance()->showSuccess(tr("Movies Saved"));
+        if (allSaved) {
+            NotificationBox::instance()->showSuccess(tr("Movies Saved"));
+        } else {
+            NotificationBox::instance()->showError(tr("Could not save metadata for some movies."));
+        }
     } else {
         const int id = NotificationBox::instance()->showMessage(tr("Saving movie..."));
-        m_movie->controller()->saveData(Manager::instance()->mediaCenterInterface());
-        m_movie->controller()->loadData(Manager::instance()->mediaCenterInterface(), true);
-        updateMovieInfo();
+        const bool saved = m_movie->controller()->saveData(Manager::instance()->mediaCenterInterface());
         NotificationBox::instance()->removeMessage(id);
-        NotificationBox::instance()->showSuccess(tr("<b>\"%1\"</b> Saved").arg(m_movie->title()));
+        if (saved) {
+            m_movie->controller()->loadData(Manager::instance()->mediaCenterInterface(), true);
+            updateMovieInfo();
+            NotificationBox::instance()->showSuccess(tr("<b>\"%1\"</b> Saved").arg(m_movie->title()));
+        } else {
+            NotificationBox::instance()->showError(tr("Could not save movie metadata."));
+        }
     }
     setEnabledTrue();
     m_savingWidget->hide();
-    ui->buttonRevert->setVisible(false);
+    ui->buttonRevert->setVisible(m_movie->hasChanged());
 }
 
 /**
@@ -957,6 +972,7 @@ void MovieWidget::saveAll()
     setDisabledTrue();
     m_savingWidget->show();
 
+    bool allSaved = true;
     int counter = 0;
     int moviesToSave = 0;
     for (Movie* movie : Manager::instance()->movieModel()->movies()) {
@@ -976,7 +992,10 @@ void MovieWidget::saveAll()
             NotificationBox::instance()->progressBarProgress(
                 counter, moviesToSave, Constants::MovieWidgetProgressMessageId);
             QApplication::processEvents();
-            movie->controller()->saveData(Manager::instance()->mediaCenterInterface());
+            if (!movie->controller()->saveData(Manager::instance()->mediaCenterInterface())) {
+                allSaved = false;
+                continue;
+            }
             movie->controller()->loadData(Manager::instance()->mediaCenterInterface(), true);
             if (m_movie == movie) {
                 updateMovieInfo();
@@ -986,8 +1005,12 @@ void MovieWidget::saveAll()
     setEnabledTrue();
     m_savingWidget->hide();
     NotificationBox::instance()->hideProgressBar(Constants::MovieWidgetProgressMessageId);
-    NotificationBox::instance()->showSuccess(tr("All Movies Saved"));
-    ui->buttonRevert->setVisible(false);
+    if (allSaved) {
+        NotificationBox::instance()->showSuccess(tr("All Movies Saved"));
+    } else {
+        NotificationBox::instance()->showError(tr("Could not save metadata for some movies."));
+    }
+    ui->buttonRevert->setVisible(m_movie != nullptr && m_movie->hasChanged());
 }
 
 /// \brief Revert changes for current movie
@@ -1202,7 +1225,7 @@ void MovieWidget::onSetChange(QString text)
         return;
     }
     MovieSet set;
-    set.name = text;
+    set.name = std::move(text);
     m_movie->setSet(set);
     ui->buttonRevert->setVisible(true);
 }
@@ -1452,7 +1475,7 @@ void MovieWidget::onAddExtraFanart()
 
     // TODO: Don't use "this", because we don't want to inherit the stylesheet,
     //       but we can't pass "nullptr", because otherwise, there won't be a modal.
-    auto* imageDialog = new ImageDialog(MainWindow::instance());
+    auto* imageDialog = new ImageDialog(*Settings::instance(), MainWindow::instance());
     imageDialog->setMultiSelection(true);
     imageDialog->setMovie(m_movie);
     imageDialog->setDefaultDownloads(m_movie->images().backdrops());
@@ -1504,7 +1527,7 @@ void MovieWidget::onChooseImage()
 
     // TODO: Don't use "this", because we don't want to inherit the stylesheet,
     // but we can't pass "nullptr", because otherwise there won't be a modal.
-    auto* imageDialog = new ImageDialog(MainWindow::instance());
+    auto* imageDialog = new ImageDialog(*Settings::instance(), MainWindow::instance());
     imageDialog->setMovie(m_movie);
     if (image->imageType() == ImageType::MoviePoster) {
         imageDialog->setDefaultDownloads(m_movie->images().posters());
@@ -1558,7 +1581,10 @@ void MovieWidget::onCaptureImage(ImageType type)
     }
 
     QImage img;
-    if (!ImageCapture::captureImage(m_movie->files().first(), m_movie->streamDetails(), dimensions, img, true)) {
+    const AdvancedSettings& advanced = *Settings::instance()->advanced();
+    const mediaelch::MediaInfoConfig mediaInfoConfig{advanced.audioCodecMappings(), advanced.videoCodecMappings()};
+    if (!ImageCapture::captureImage(
+            m_movie->files().first(), m_movie->streamDetails(), dimensions, img, mediaInfoConfig, true)) {
         return;
     }
 
@@ -1574,7 +1600,7 @@ void MovieWidget::onCaptureImage(ImageType type)
         ui->backdrop->setImage(ba);
     }
 
-    ImageCache::instance()->invalidateImages(
+    Manager::instance()->imageCache()->invalidateImages(
         mediaelch::FilePath(Manager::instance()->mediaCenterInterface()->imageFileName(m_movie, type)));
     m_movie->images().setImage(type, ba);
 }

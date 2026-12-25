@@ -153,7 +153,7 @@ QUrl TmdbApi::makeApiUrl(const QString& suffix, const Locale& locale, QUrlQuery 
 QUrl TmdbApi::makeImageUrl(const QString& suffix) const
 {
     // TODO: Use image sizes
-    return QUrl(config().imageSecureBaseUrl + "original" + suffix);
+    return {config().imageSecureBaseUrl + "original" + suffix};
 }
 
 QUrl TmdbApi::getShowSearchUrl(const QString& searchStr, const Locale& locale, bool includeAdult) const
@@ -231,7 +231,7 @@ QUrl TmdbApi::getMovieSearchUrl(const QString& searchStr,
         return makeApiUrl(QStringLiteral("/find/") + searchStr, locale, queries);
     }
 
-    queries.addQueryItem("page", "1"); // Only query first page as of now.
+    queries.addQueryItem("page", "1");
     queries.addQueryItem("query", searchStr);
     queries.addQueryItem("include_adult", includeAdult ? "true" : "false");
 
@@ -329,7 +329,7 @@ TmdbApiConfiguration TmdbApiConfiguration::from(QJsonDocument doc)
     assignStringUrl(config.imageSecureBaseUrl, images["secure_base_url"].toString());
 
     const auto assignStringArray = [](QStringList& target, const QJsonArray& array) {
-        for (const QJsonValue& val : array) {
+        for (const auto& val : array) {
             target << val.toString();
         }
     };

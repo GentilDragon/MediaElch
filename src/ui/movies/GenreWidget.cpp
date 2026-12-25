@@ -11,19 +11,21 @@
 #include "ui/movie_sets/MovieListDialog.h"
 #include "ui/notifications/NotificationBox.h"
 
-GenreWidget::GenreWidget(QWidget* parent) : QWidget(parent), ui(new Ui::GenreWidget)
+GenreWidget::GenreWidget(QWidget* parent) :
+    QWidget(parent), ui(new Ui::GenreWidget)
 {
     ui->setupUi(this);
     ui->genres->verticalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
     ui->movies->verticalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
 
-#ifndef Q_OS_MAC
+#ifndef Q_OS_MACOS
     QFont nameFont = ui->genreName->font();
     nameFont.setPointSize(nameFont.pointSize() - 4);
     ui->genreName->setFont(nameFont);
 #endif
 
     ui->genres->setContextMenuPolicy(Qt::CustomContextMenu);
+    // Must not be moved into the member initializer list: ui->genres only exists after setupUi().
     m_tableContextMenu = new QMenu(ui->genres);
     auto* actionAddGenre = new QAction(tr("Add Genre"), this);
     auto* actionDeleteGenre = new QAction(tr("Delete Genre"), this);

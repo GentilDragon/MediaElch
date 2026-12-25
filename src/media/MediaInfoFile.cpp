@@ -2,7 +2,7 @@
 
 #include "globals/Helper.h"
 #include "log/Log.h"
-#include "settings/Settings.h"
+#include "media/StreamDetails.h"
 
 #include "MediaInfoDLL/MediaInfoDLL.h"
 
@@ -12,7 +12,8 @@
 #include <QRegularExpression>
 #include <QStringList>
 
-MediaInfoFile::MediaInfoFile(const QString& filepath) : m_mediaInfo{std::make_unique<MediaInfoDLL::MediaInfo>()}
+MediaInfoFile::MediaInfoFile(const QString& filepath, mediaelch::MediaInfoConfig config) :
+    m_mediaInfo{std::make_unique<MediaInfoDLL::MediaInfo>()}, m_config{std::move(config)}
 {
     // VERSION;APP_NAME;APP_VERSION"
     m_mediaInfo->Option(__T("Info_Version"), __T("20.03;MediaElch;2.8"));
@@ -196,7 +197,7 @@ QString MediaInfoFile::audioCodec(int streamIndex) const
             "Format_Commercial",       // e.g. "Dolby TrueHD"
             "Format_Commercial_IfAny", // e.g. "Dolby TrueHD"
             "CodecID",                 // e.g. A_TRUEHD => A_ == "Audio"
-            "Codec"                    // deprecated in newer MediaInfo lib versions
+            "Codec",                   // deprecated in newer MediaInfo lib versions
         });
 
     if (helper::containsIgnoreCase(searchCodecs, "TrueHD")) {
@@ -227,10 +228,8 @@ QString MediaInfoFile::audioCodec(int streamIndex) const
             }
             // "normal" dts
         }
-        if (audioCodec == "truehd") {
-            if (addFeature.toLower() == "16-ch") {
-                audioCodec = "atmos";
-            }
+        if ((audioCodec == "truehd") && (addFeature.toLower() == "16-ch")) {
+            audioCodec = "atmos";
         }
     }
 
@@ -253,10 +252,8 @@ QString MediaInfoFile::audioCodec(int streamIndex) const
                 }
             }
         }
-        if (audioCodec == "truehd") {
-            if (audioProfile.contains("Atmos")) { // Profile: "TrueHD+Atmos / TrueHD"
-                audioCodec = "atmos";
-            }
+        if ((audioCodec == "truehd") && audioProfile.contains("Atmos")) { // Profile: "TrueHD+Atmos / TrueHD"
+            audioCodec = "atmos";
         }
     }
 
@@ -307,8 +304,8 @@ QString MediaInfoFile::audioCodec(int streamIndex) const
         }
     }
 
-    if (Settings::instance()->advanced()->audioCodecMappings().contains(audioCodec)) {
-        return Settings::instance()->advanced()->audioCodecMappings().value(audioCodec);
+    if (m_config.audioCodecMappings.contains(audioCodec)) {
+        return m_config.audioCodecMappings.value(audioCodec);
     }
     return audioCodec;
 }
@@ -318,7 +315,7 @@ QString MediaInfoFile::audioChannels(int streamIndex) const
     QString channels = getAudio(streamIndex, "Channel(s)");
     QString channelsOriginal = getAudio(streamIndex, "Channel(s)_Original");
     if (!channelsOriginal.isEmpty()) {
-        channels = channelsOriginal;
+        channels = std::move(channelsOriginal);
     }
     QRegularExpression rx(R"(^\D*(\d*)\D*)");
     QRegularExpressionMatch match = rx.match(channels);
@@ -353,8 +350,8 @@ QString MediaInfoFile::parseVideoFormat(QString format, QString version) const
     if (!format.isEmpty() && format == "mpeg video") {
         format = (version.toLower() == "version 2") ? "mpeg2" : "mpeg";
     }
-    if (Settings::instance()->advanced()->videoCodecMappings().contains(format)) {
-        return Settings::instance()->advanced()->videoCodecMappings().value(format);
+    if (m_config.videoCodecMappings.contains(format)) {
+        return m_config.videoCodecMappings.value(format);
     }
     return format.toLower();
 }

@@ -16,9 +16,9 @@
 
 namespace {
 
-static constexpr char moduleName[] = "ui";
-static const Settings::Key KEY_SETTINGS_WINDOW_SIZE(moduleName, "SettingsWindowSize");
-static const Settings::Key KEY_SETTINGS_WINDOW_POSITION(moduleName, "SettingsWindowPosition");
+constexpr char moduleName[] = "ui";
+const Settings::Key KEY_SETTINGS_WINDOW_SIZE(moduleName, "SettingsWindowSize");
+const Settings::Key KEY_SETTINGS_WINDOW_POSITION(moduleName, "SettingsWindowPosition");
 
 QPoint fixWindowPosition(QPoint p)
 {
@@ -82,14 +82,14 @@ SettingsWindow::SettingsWindow(Settings& settings, QWidget* parent) :
     ui->concertSettings->setSettings(m_settings);
     ui->networkSettings->setSettings(m_settings);
 
-    ui->kodiSettings->init(Manager::instance()->kodiSettings());
+    ui->kodiSettings->init(Manager::instance()->kodiSyncSettings());
 
     // clang-format off
     connect(ui->btnCancel, &QAbstractButton::clicked, this, &SettingsWindow::onCancel);
     connect(ui->btnSave,   &QAbstractButton::clicked, this, &SettingsWindow::onSave);
     // clang-format on
 
-#ifdef Q_OS_MAC
+#ifdef Q_OS_MACOS
     ui->btnCancel->setVisible(false);
     ui->btnSave->setVisible(false);
     ui->horizontalSpacerButtons->setGeometry(QRect(0, 0, 1, 1));
@@ -134,7 +134,7 @@ void SettingsWindow::closeEvent(QCloseEvent* event)
     m_config.setSettingsWindowSize(size());
     m_config.setSettingsWindowPosition(pos());
 
-#ifdef Q_OS_MAC
+#ifdef Q_OS_MACOS
     saveSettings();
     emit sigSaved();
 #else

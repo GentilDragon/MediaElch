@@ -38,7 +38,7 @@ file was missed.  If a file was missed, update the script above.
 ## Update Changelogs
 
  1. [main changelog](#main-changelog) (`changelog.md`)
- 2. [debian changelog](#debian-changelog) (use `dch -v "${ME_VERSION}-1" -D xenial -M`)
+ 2. [debian changelog](#debian-changelog) (use `dch -v "${ME_VERSION}-1" -D bionic -M`)
  3. [obs changelog](#obs-changelog) (`obs/MediaElch.changes`)
 
 ### Main Changelog
@@ -108,8 +108,11 @@ We build the Windows release using Docker and MXE.  This requires a Git tag to b
 
 Run:
 ```sh
-./.ci/win/build_windows_release_in_docker.sh
-./.ci/win/package_windows_in_docker.sh
+./.ci/win/build_windows_release_qt5_in_docker.sh
+./.ci/win/package_windows_qt5_in_docker.sh
+# For Windows 10 or later:
+./.ci/win/build_windows_release_qt6_in_docker.sh
+./.ci/win/package_windows_qt6_in_docker.sh
 ```
 
 Rename the ZIP, upload it on GitHub [Releases](https://github.com/Komet/MediaElch/releases).

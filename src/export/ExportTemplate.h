@@ -30,7 +30,7 @@ public:
         Episode
     };
 
-    explicit ExportTemplate(QObject* parent = nullptr);
+    explicit ExportTemplate(mediaelch::DirectoryPath templatesDirectory, QObject* parent = nullptr);
     bool isRemote() const;
     bool isInstalled() const;
     bool updateAvailable() const;
@@ -71,7 +71,7 @@ public:
     void setMediaElchVersionMin(mediaelch::VersionInfo minVersion);
     void setMediaElchVersionMax(mediaelch::VersionInfo maxVersion);
     /// Set the directory this template exists in.
-    /// Default is MediaElch's data directory + "export_themes" + identifier.
+    /// Defaults to the injected templates directory plus the identifier.
     void setDirectory(mediaelch::DirectoryPath templateDirectory);
     /// Set handled file extension
     void setFileExt(QString fileExt);
@@ -94,6 +94,7 @@ private:
     QVector<ExportTemplate::ExportSection> m_exportSections;
     mediaelch::VersionInfo m_mediaelchMinVersion;
     mediaelch::VersionInfo m_mediaelchMaxVersion;
+    mediaelch::DirectoryPath m_templatesDirectory;
     mediaelch::DirectoryPath m_directory;
     QString m_fileExt;
 

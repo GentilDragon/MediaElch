@@ -192,7 +192,7 @@ void MakeMkvDialog::onScanFinished(QString title, QMap<int, MakeMkvCon::Track> t
     ui->messages->setVisible(false);
     ui->btnScanDrive->setEnabled(true);
     ui->btnClose->setEnabled(true);
-    m_title = title;
+    m_title = std::move(title);
 }
 
 void MakeMkvDialog::onImportTracks()

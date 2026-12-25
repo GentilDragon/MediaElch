@@ -2,6 +2,7 @@
 
 #include "data/concert/Concert.h"
 #include "database/Database.h"
+#include "database/SqliteTransaction.h"
 #include "globals/Manager.h"
 #include "log/Log.h"
 
@@ -10,7 +11,8 @@
 
 namespace mediaelch {
 
-ConcertPersistence::ConcertPersistence(Database& db) : m_db(db)
+ConcertPersistence::ConcertPersistence(Database& db, QObject* loadedObjectParent) :
+    m_db(db), m_loadedObjectParent(loadedObjectParent)
 {
 }
 
@@ -65,21 +67,34 @@ void ConcertPersistence::add(Concert* concert, DirectoryPath path)
 
 void ConcertPersistence::update(Concert* concert)
 {
+    SqliteTransaction transaction(db());
+    if (!transaction.isActive()) {
+        return;
+    }
+
     QSqlQuery query(db());
     query.prepare("UPDATE concerts SET content=:content WHERE idConcert=:id");
     query.bindValue(":content", concert->nfoContent().isEmpty() ? "" : concert->nfoContent());
     query.bindValue(":id", concert->databaseId().toInt());
-    query.exec();
+    if (!transaction.exec(query)) {
+        return;
+    }
 
     query.prepare("DELETE FROM concertFiles WHERE idConcert=:idConcert");
     query.bindValue(":idConcert", concert->databaseId().toInt());
-    query.exec();
+    if (!transaction.exec(query)) {
+        return;
+    }
     for (const FilePath& file : concert->files()) {
         query.prepare("INSERT INTO concertFiles(idConcert, file) VALUES(:idConcert, :file)");
         query.bindValue(":idConcert", concert->databaseId().toInt());
         query.bindValue(":file", file.toString().toUtf8());
-        query.exec();
+        if (!transaction.exec(query)) {
+            return;
+        }
     }
+
+    transaction.commit();
 }
 
 QVector<Concert*> ConcertPersistence::concertsInDirectory(DirectoryPath path)
@@ -99,7 +114,8 @@ QVector<Concert*> ConcertPersistence::concertsInDirectory(DirectoryPath path)
             files << QString::fromUtf8(queryFiles.value(queryFiles.record().indexOf("file")).toByteArray());
         }
 
-        auto* concert = new Concert(files, Manager::instance()->concertFileSearcher());
+        auto* concert = new Concert(
+            files, m_loadedObjectParent != nullptr ? m_loadedObjectParent : Manager::instance()->concertFileSearcher());
         concert->setDatabaseId(query.value(query.record().indexOf("idConcert")).toInt());
         concert->setInSeparateFolder(query.value(query.record().indexOf("inSeparateFolder")).toInt() == 1);
         concert->setNfoContent(QString::fromUtf8(query.value(query.record().indexOf("content")).toByteArray()));

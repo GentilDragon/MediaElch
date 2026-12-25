@@ -18,7 +18,7 @@ TvShowWidgetSeason::TvShowWidgetSeason(QWidget* parent) :
 
     ui->title->clear();
 
-#ifndef Q_OS_MAC
+#ifndef Q_OS_MACOS
     QFont nameFont = ui->title->font();
     nameFont.setPointSize(nameFont.pointSize() - 4);
     ui->title->setFont(nameFont);
@@ -92,7 +92,7 @@ TvShowWidgetSeason::~TvShowWidgetSeason()
 
 void TvShowWidgetSeason::resizeEvent(QResizeEvent* event)
 {
-    m_savingWidget->move(size().width() / 2 - m_savingWidget->width(), height() / 2 - m_savingWidget->height());
+    m_savingWidget->move((size().width() / 2) - m_savingWidget->width(), (height() / 2) - m_savingWidget->height());
     QWidget::resizeEvent(event);
 }
 
@@ -120,10 +120,12 @@ void TvShowWidgetSeason::updateSeasonInfo()
     }
     ui->seasonName->blockSignals(blocked);
 
-    updateImages(QSet<ImageType>{ImageType::TvShowSeasonPoster,
+    updateImages(QSet<ImageType>{
+        ImageType::TvShowSeasonPoster,
         ImageType::TvShowSeasonBackdrop,
         ImageType::TvShowSeasonBanner,
-        ImageType::TvShowSeasonThumb});
+        ImageType::TvShowSeasonThumb,
+    });
 
     ui->missingLabel->setVisible(m_show->isDummySeason(m_season));
     if (m_show->isDummySeason(m_season)) {
@@ -223,7 +225,7 @@ void TvShowWidgetSeason::onDownloadFinished(DownloadManagerElement elem)
             if (m_show == elem.show) {
                 image->setImage(elem.data);
             }
-            ImageCache::instance()->invalidateImages(mediaelch::FilePath(
+            Manager::instance()->imageCache()->invalidateImages(mediaelch::FilePath(
                 Manager::instance()->mediaCenterInterface()->imageFileName(elem.show, elem.imageType, elem.season)));
             elem.show->setSeasonImage(elem.season, elem.imageType, elem.data);
             break;
@@ -248,7 +250,7 @@ void TvShowWidgetSeason::onChooseImage()
 
     // TODO: Don't use "this", because we don't want to inherit the stylesheet,
     // but we can't pass "nullptr", because otherwise there won't be a modal.
-    auto* imageDialog = new ImageDialog(MainWindow::instance());
+    auto* imageDialog = new ImageDialog(*Settings::instance(), MainWindow::instance());
     imageDialog->setTvShow(m_show);
     imageDialog->setSeason(m_season);
 
@@ -318,7 +320,7 @@ void TvShowWidgetSeason::onImageDropped(ImageType imageType, QUrl imageUrl)
     emit sigSetActionSaveEnabled(false, MainWidgets::TvShows);
     DownloadManagerElement d;
     d.imageType = imageType;
-    d.url = imageUrl;
+    d.url = std::move(imageUrl);
     d.season = m_season;
     d.show = m_show;
     m_downloadManager->addDownload(d);

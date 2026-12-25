@@ -12,11 +12,7 @@ namespace {
 std::chrono::seconds getLastModified(const mediaelch::FilePath& fileName)
 {
     using namespace std::chrono_literals;
-#if QT_VERSION < QT_VERSION_CHECK(5, 8, 0)
-    return std::chrono::seconds{QFileInfo(fileName.toString()).lastModified().toMSecsSinceEpoch() / 1000ll};
-#else
     return std::chrono::seconds{QFileInfo(fileName.toString()).lastModified().toSecsSinceEpoch()};
-#endif
 }
 
 bool isLastModifiedTheSame(const mediaelch::FilePath& fileName, std::chrono::seconds cachedSecSinceEpoch)
@@ -74,7 +70,7 @@ readAndResizeAndCacheImageSync(mediaelch::DirectoryPath cacheDir, mediaelch::Fil
     QSize cachedOriginalSize;
     bool cacheNeedsUpdate = true;
     if (!files.isEmpty()) {
-        const QString fileName = files.first();
+        const QString& fileName = files.first();
         const QStringList parts = fileName.split("_");
         if (parts.count() > 5) {
             cachedOriginalSize.setWidth(parts.at(3).toInt());
@@ -82,7 +78,7 @@ readAndResizeAndCacheImageSync(mediaelch::DirectoryPath cacheDir, mediaelch::Fil
         }
         bool ok = false;
         auto lastModified = std::chrono::seconds{parts.at(5).toLongLong(&ok, 10)};
-        cacheNeedsUpdate = !(ok && lastModified.count() > 0 && isLastModifiedTheSame(imgPath, lastModified));
+        cacheNeedsUpdate = !ok || lastModified.count() <= 0 || !isLastModifiedTheSame(imgPath, lastModified);
     }
 
     if (cacheNeedsUpdate) {

@@ -5,6 +5,7 @@
 #include "log/Log.h"
 #include "media/ImageCache.h"
 #include "media/ImageUtils.h"
+#include "media/MediaInfoFile.h"
 #include "media/NameFormatter.h"
 #include "media_center/MediaCenterInterface.h"
 #include "network/DownloadManager.h"
@@ -74,39 +75,29 @@ bool ConcertController::loadData(MediaCenterInterface* mediaCenterInterface, boo
     }
 
     // Concerts should always have a name, even if a valid NFO file does not have a title tag.
-    if (!infoLoaded || m_concert->title().isEmpty()) {
-        if (!m_concert->files().isEmpty()) {
-            QFileInfo fi(m_concert->files().first().toString());
-            if (QString::compare(fi.fileName(), "VIDEO_TS.IFO", Qt::CaseInsensitive) == 0) {
-                QStringList pathElements = QDir::toNativeSeparators(fi.path()).split(QDir::separator());
-                if (!pathElements.isEmpty()
-                    && QString::compare(pathElements.last(), "VIDEO_TS", Qt::CaseInsensitive) == 0) {
-                    pathElements.removeLast();
-                }
-                if (!pathElements.isEmpty()) {
-                    m_concert->setTitle(NameFormatter::formatName(pathElements.last()));
-                }
-            } else if (QString::compare(fi.fileName(), "index.bdmv", Qt::CaseInsensitive) == 0) {
-                QStringList pathElements = QDir::toNativeSeparators(fi.path()).split(QDir::separator());
-                if (!pathElements.isEmpty()
-                    && QString::compare(pathElements.last(), "BDMV", Qt::CaseInsensitive) == 0) {
-                    pathElements.removeLast();
-                }
-                if (!pathElements.isEmpty()) {
-                    m_concert->setTitle(NameFormatter::formatName(pathElements.last()));
-                }
-            } else if (m_concert->inSeparateFolder()) {
-                QStringList splitted = QDir::toNativeSeparators(fi.path()).split(QDir::separator());
-                if (!splitted.isEmpty()) {
-                    m_concert->setTitle(NameFormatter::formatName(splitted.last()));
-                } else {
-                    if (m_concert->files().size() > 1) {
-                        m_concert->setTitle(
-                            NameFormatter::formatName(NameFormatter::removeParts(fi.completeBaseName())));
-                    } else {
-                        m_concert->setTitle(NameFormatter::formatName(fi.completeBaseName()));
-                    }
-                }
+    if ((!infoLoaded || m_concert->title().isEmpty()) && (!m_concert->files().isEmpty())) {
+        QFileInfo fi(m_concert->files().first().toString());
+        if (QString::compare(fi.fileName(), "VIDEO_TS.IFO", Qt::CaseInsensitive) == 0) {
+            QStringList pathElements = QDir::toNativeSeparators(fi.path()).split(QDir::separator());
+            if (!pathElements.isEmpty()
+                && QString::compare(pathElements.last(), "VIDEO_TS", Qt::CaseInsensitive) == 0) {
+                pathElements.removeLast();
+            }
+            if (!pathElements.isEmpty()) {
+                m_concert->setTitle(NameFormatter::formatName(pathElements.last()));
+            }
+        } else if (QString::compare(fi.fileName(), "index.bdmv", Qt::CaseInsensitive) == 0) {
+            QStringList pathElements = QDir::toNativeSeparators(fi.path()).split(QDir::separator());
+            if (!pathElements.isEmpty() && QString::compare(pathElements.last(), "BDMV", Qt::CaseInsensitive) == 0) {
+                pathElements.removeLast();
+            }
+            if (!pathElements.isEmpty()) {
+                m_concert->setTitle(NameFormatter::formatName(pathElements.last()));
+            }
+        } else if (m_concert->inSeparateFolder()) {
+            QStringList splitted = QDir::toNativeSeparators(fi.path()).split(QDir::separator());
+            if (!splitted.isEmpty()) {
+                m_concert->setTitle(NameFormatter::formatName(splitted.last()));
             } else {
                 if (m_concert->files().size() > 1) {
                     m_concert->setTitle(NameFormatter::formatName(NameFormatter::removeParts(fi.completeBaseName())));
@@ -114,8 +105,15 @@ bool ConcertController::loadData(MediaCenterInterface* mediaCenterInterface, boo
                     m_concert->setTitle(NameFormatter::formatName(fi.completeBaseName()));
                 }
             }
+        } else {
+            if (m_concert->files().size() > 1) {
+                m_concert->setTitle(NameFormatter::formatName(NameFormatter::removeParts(fi.completeBaseName())));
+            } else {
+                m_concert->setTitle(NameFormatter::formatName(fi.completeBaseName()));
+            }
         }
     }
+
 
     m_infoLoaded = infoLoaded;
     m_infoFromNfoLoaded = infoLoaded && reloadFromNfo;
@@ -134,8 +132,10 @@ void ConcertController::loadData(TmdbId id,
 
 bool ConcertController::loadStreamDetailsFromFile()
 {
+    const AdvancedSettings& advanced = *Settings::instance()->advanced();
+    const mediaelch::MediaInfoConfig mediaInfoConfig{advanced.audioCodecMappings(), advanced.videoCodecMappings()};
     using namespace std::chrono;
-    const bool success = m_concert->streamDetails()->loadStreamDetails();
+    const bool success = m_concert->streamDetails()->loadStreamDetails(mediaInfoConfig);
     if (!success) {
         return false;
     }
@@ -233,7 +233,7 @@ void ConcertController::onDownloadFinished(DownloadManagerElement elem)
             m_concert->addExtraFanart(elem.data);
         } else {
             QString filePath = Manager::instance()->mediaCenterInterface()->imageFileName(m_concert, elem.imageType);
-            ImageCache::instance()->invalidateImages(mediaelch::FilePath(filePath));
+            Manager::instance()->imageCache()->invalidateImages(mediaelch::FilePath(filePath));
             if (elem.imageType == ImageType::ConcertBackdrop) {
                 mediaelch::resizeBackdrop(elem.data);
             }
@@ -249,7 +249,7 @@ void ConcertController::loadImage(ImageType type, QUrl url)
     DownloadManagerElement d;
     d.concert = m_concert;
     d.imageType = type;
-    d.url = url;
+    d.url = std::move(url);
     emit sigLoadingImages(m_concert, {type});
     m_downloadManager->addDownload(d);
 }

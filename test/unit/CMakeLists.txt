@@ -4,14 +4,23 @@ target_sources(
   mediaelch_unit_test
   PRIVATE
     main.cpp
+    database/testDatabaseId.cpp
     data/testImdbId.cpp
     data/testLocale.cpp
     data/testTmdbId.cpp
+    data/testWikidataId.cpp
+    data/testMusicServiceIds.cpp
+    data/testSubtitle.cpp
     data/testCertification.cpp
     data/testRating.cpp
     data/testResumeTime.cpp
     export/test.ExportTemplateLoader.cpp
     export/testCsvExport.cpp
+    export/testCsvMovieExport.cpp
+    export/testCsvTvShowExport.cpp
+    export/testCsvTvEpisodeExport.cpp
+    export/testCsvConcertExport.cpp
+    export/testCsvMusicExport.cpp
     export/testTableWriter.cpp
     file/testNameFormatter.cpp
     file/testStackedBaseName.cpp
@@ -20,6 +29,11 @@ target_sources(
     globals/testHelper.cpp
     media/testFilenameUtils.cpp
     media/testPath.cpp
+    media/testFileFilter.cpp
+    media/testImageUtils.cpp
+    media/testImageCache.cpp
+    network/testNetworkRequest.cpp
+    network/testDownloadManager.cpp
     model/testMovieModel.cpp
     model/testTvShowModel.cpp
     model/testConcertModel.cpp
@@ -31,9 +45,13 @@ target_sources(
     renamer/testPlaceholderParser.cpp
     renamer/testRenamer.cpp
     scrapers/testImdbTvEpisodeParser.cpp
+    scrapers/testFernsehserienDeSeasonless.cpp
     scrapers/custom_movie_scraper/StubMovieScraper.cpp
     scrapers/custom_movie_scraper/testCustomMovieScraper.cpp
+    scrapers/testTmdbMovieSearchJob.cpp
+    scrapers/testTmdbTvShowSearchJob.cpp
     scrapers/testMovieMerger.cpp
+    scrapers/testScraperUtils.cpp
     settings/testAdvancedSettings.cpp
     tv_shows/testEpisodeNumberExtraction.cpp
     tv_shows/testSeasonNumberExtraction.cpp
@@ -43,6 +61,9 @@ target_sources(
     tv_shows/testSeasonNumber.cpp
     utils/testMath.cpp
     utils/testContainers.cpp
+    utils/testContainersHelpers.cpp
+    utils/testOptional.cpp
+    utils/testMeta.cpp
 )
 
 target_link_libraries(

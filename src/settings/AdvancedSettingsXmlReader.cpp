@@ -13,7 +13,8 @@ const QMap<AdvancedSettingsXmlReader::ParseErrorType, QString> AdvancedSettingsX
     {ParseErrorType::FileIsReadOnly, QObject::tr("Cannot open advancedsettings.xml in read-only mode.")},
     {ParseErrorType::NoMainTag, QObject::tr("Couldn't find an <advancedsettings> tag!")},
     {ParseErrorType::UnsupportedTag, QObject::tr("Found unsupported xml tag:")},
-    {ParseErrorType::InvalidValue, QObject::tr("Invalid value for xml tag:")}};
+    {ParseErrorType::InvalidValue, QObject::tr("Invalid value for xml tag:")},
+};
 
 QPair<AdvancedSettings, AdvancedSettingsXmlReader::ValidationMessages> AdvancedSettingsXmlReader::loadFromDefaultPath()
 {
@@ -126,7 +127,7 @@ void AdvancedSettingsXmlReader::parseSettings(const QString& xmlSource)
             }
 
         } else if (m_xml.name() == QLatin1String("bookletCut")) {
-            expectInt(m_settings.m_bookletCut);
+            m_xml.skipCurrentElement(); // legacy; was never really supported
 
         } else if (m_xml.name() == QLatin1String("sorttokens")) {
             loadSortTokens();

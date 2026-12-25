@@ -5,6 +5,7 @@
 #include "log/Log.h"
 #include "media/ImageCache.h"
 #include "media/ImageUtils.h"
+#include "media/MediaInfoFile.h"
 #include "media/NameFormatter.h"
 #include "media_center/MediaCenterInterface.h"
 #include "network/DownloadManager.h"
@@ -62,9 +63,10 @@ bool MovieController::saveData(MediaCenterInterface* mediaCenterInterface)
     bool saved = mediaCenterInterface->saveMovie(m_movie);
 
     qCDebug(generic) << "[MovieController] Saved movie? =>" << saved;
-    if (!m_infoLoaded) {
-        m_infoLoaded = saved;
+    if (!saved) {
+        return false;
     }
+    m_infoLoaded = true;
     m_movie->setChanged(false);
     m_movie->clearImages();
     m_movie->images().clearExtraFanartData();
@@ -74,7 +76,7 @@ bool MovieController::saveData(MediaCenterInterface* mediaCenterInterface)
     for (Subtitle* subtitle : subtitles) {
         subtitle->setChanged(false);
     }
-    return saved;
+    return true;
 }
 
 bool MovieController::loadData(MediaCenterInterface* mediaCenterInterface, bool force, bool reloadFromNfo)
@@ -96,38 +98,29 @@ bool MovieController::loadData(MediaCenterInterface* mediaCenterInterface, bool 
     }
 
     // Movies should always have a name, even if a valid NFO file does not have a name tag.
-    if (!infoLoaded || m_movie->title().isEmpty()) {
-        if (!m_movie->files().isEmpty()) {
-            QFileInfo fi(m_movie->files().at(0).toString());
-            if (QString::compare(fi.fileName(), "VIDEO_TS.IFO", Qt::CaseInsensitive) == 0) {
-                QStringList pathElements = QDir::toNativeSeparators(fi.path()).split(QDir::separator());
-                if (!pathElements.isEmpty()
-                    && QString::compare(pathElements.last(), "VIDEO_TS", Qt::CaseInsensitive) == 0) {
-                    pathElements.removeLast();
-                }
-                if (!pathElements.isEmpty()) {
-                    m_movie->setTitle(NameFormatter::formatName(pathElements.last(), false));
-                }
-            } else if (QString::compare(fi.fileName(), "index.bdmv", Qt::CaseInsensitive) == 0) {
-                QStringList pathElements = QDir::toNativeSeparators(fi.path()).split(QDir::separator());
-                if (!pathElements.isEmpty()
-                    && QString::compare(pathElements.last(), "BDMV", Qt::CaseInsensitive) == 0) {
-                    pathElements.removeLast();
-                }
-                if (!pathElements.isEmpty()) {
-                    m_movie->setTitle(NameFormatter::formatName(pathElements.last(), false));
-                }
-            } else if (m_movie->inSeparateFolder()) {
-                QStringList splitted = QDir::toNativeSeparators(fi.path()).split(QDir::separator());
-                if (!splitted.isEmpty()) {
-                    m_movie->setTitle(NameFormatter::formatName(splitted.last(), false));
-                } else {
-                    if (m_movie->files().size() > 1) {
-                        m_movie->setTitle(NameFormatter::formatName(NameFormatter::removeParts(fi.completeBaseName())));
-                    } else {
-                        m_movie->setTitle(NameFormatter::formatName(fi.completeBaseName()));
-                    }
-                }
+    if ((!infoLoaded || m_movie->title().isEmpty()) && (!m_movie->files().isEmpty())) {
+        QFileInfo fi(m_movie->files().at(0).toString());
+        if (QString::compare(fi.fileName(), "VIDEO_TS.IFO", Qt::CaseInsensitive) == 0) {
+            QStringList pathElements = QDir::toNativeSeparators(fi.path()).split(QDir::separator());
+            if (!pathElements.isEmpty()
+                && QString::compare(pathElements.last(), "VIDEO_TS", Qt::CaseInsensitive) == 0) {
+                pathElements.removeLast();
+            }
+            if (!pathElements.isEmpty()) {
+                m_movie->setTitle(NameFormatter::formatName(pathElements.last(), false));
+            }
+        } else if (QString::compare(fi.fileName(), "index.bdmv", Qt::CaseInsensitive) == 0) {
+            QStringList pathElements = QDir::toNativeSeparators(fi.path()).split(QDir::separator());
+            if (!pathElements.isEmpty() && QString::compare(pathElements.last(), "BDMV", Qt::CaseInsensitive) == 0) {
+                pathElements.removeLast();
+            }
+            if (!pathElements.isEmpty()) {
+                m_movie->setTitle(NameFormatter::formatName(pathElements.last(), false));
+            }
+        } else if (m_movie->inSeparateFolder()) {
+            QStringList splitted = QDir::toNativeSeparators(fi.path()).split(QDir::separator());
+            if (!splitted.isEmpty()) {
+                m_movie->setTitle(NameFormatter::formatName(splitted.last(), false));
             } else {
                 if (m_movie->files().size() > 1) {
                     m_movie->setTitle(NameFormatter::formatName(NameFormatter::removeParts(fi.completeBaseName())));
@@ -135,16 +128,23 @@ bool MovieController::loadData(MediaCenterInterface* mediaCenterInterface, bool 
                     m_movie->setTitle(NameFormatter::formatName(fi.completeBaseName()));
                 }
             }
+        } else {
+            if (m_movie->files().size() > 1) {
+                m_movie->setTitle(NameFormatter::formatName(NameFormatter::removeParts(fi.completeBaseName())));
+            } else {
+                m_movie->setTitle(NameFormatter::formatName(fi.completeBaseName()));
+            }
+        }
 
-            if (!m_movie->imdbId().isValid()) {
-                QRegularExpression rx("tt\\d+");
-                QRegularExpressionMatch match = rx.match(fi.completeBaseName());
-                if (match.hasMatch()) {
-                    m_movie->setImdbId(ImdbId(match.captured(0)));
-                }
+        if (!m_movie->imdbId().isValid()) {
+            QRegularExpression rx("tt\\d+");
+            QRegularExpressionMatch match = rx.match(fi.completeBaseName());
+            if (match.hasMatch()) {
+                m_movie->setImdbId(ImdbId(match.captured(0)));
             }
         }
     }
+
     m_infoLoaded = infoLoaded;
     m_infoFromNfoLoaded = infoLoaded && reloadFromNfo;
     m_movie->setChanged(false);
@@ -242,9 +242,11 @@ void MovieController::loadData(QHash<mediaelch::scraper::MovieScraper*, mediaelc
 
 bool MovieController::loadStreamDetailsFromFile()
 {
+    const AdvancedSettings& advanced = *Settings::instance()->advanced();
+    const mediaelch::MediaInfoConfig mediaInfoConfig{advanced.audioCodecMappings(), advanced.videoCodecMappings()};
     using namespace std::chrono;
     using namespace std::chrono_literals;
-    bool success = m_movie->streamDetails()->loadStreamDetails();
+    bool success = m_movie->streamDetails()->loadStreamDetails(mediaInfoConfig);
     if (!success) {
         return false;
     }
@@ -343,7 +345,7 @@ void MovieController::scraperLoadDone(mediaelch::scraper::MovieScraper* scraper,
             &MovieController::onFanartLoadDone,
             Qt::UniqueConnection);
         Manager::instance()->fanartTv()->movieImages(
-            m_movie, (m_movie->tmdbId().isValid()) ? m_movie->tmdbId() : TmdbId(m_movie->imdbId().toString()), images);
+            m_movie, m_movie->tmdbId().isValid() ? m_movie->tmdbId() : TmdbId(m_movie->imdbId().toString()), images);
     } else {
         onFanartLoadDone(m_movie, QMap<ImageType, QVector<Poster>>());
     }
@@ -447,7 +449,7 @@ void MovieController::onDownloadFinished(DownloadManagerElement elem)
             mediaelch::resizeBackdrop(elem.data);
             m_movie->images().addExtraFanart(elem.data);
         } else {
-            ImageCache::instance()->invalidateImages(mediaelch::FilePath(
+            Manager::instance()->imageCache()->invalidateImages(mediaelch::FilePath(
                 Manager::instance()->mediaCenterInterface()->imageFileName(m_movie, elem.imageType)));
             if (elem.imageType == ImageType::MovieBackdrop) {
                 mediaelch::resizeBackdrop(elem.data);

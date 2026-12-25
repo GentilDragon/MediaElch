@@ -9,7 +9,7 @@ MovieListDialog::MovieListDialog(QWidget* parent) : QDialog(parent), ui(new Ui::
 {
     ui->setupUi(this);
     ui->movies->verticalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
-#ifdef Q_OS_MAC
+#ifdef Q_OS_MACOS
     setWindowFlags((windowFlags() & ~Qt::WindowType_Mask) | Qt::Sheet);
     setStyleSheet(styleSheet() + " #MovieListDialog { border: 1px solid rgba(0, 0, 0, 100); border-top: none; }");
 #else
@@ -39,7 +39,7 @@ int MovieListDialog::exec()
     for (Movie* movie : Manager::instance()->movieModel()->movies()) {
         int row = ui->movies->rowCount();
         ui->movies->insertRow(row);
-        QString title = (movie->released().isValid())
+        QString title = movie->released().isValid()
                             ? QString("%1 (%2)").arg(movie->title()).arg(movie->released().toString("yyyy"))
                             : movie->title();
         ui->movies->setItem(row, 0, new QTableWidgetItem(title));
@@ -68,7 +68,7 @@ int MovieListDialog::execWithoutGenre(QString genre)
         }
         const int row = ui->movies->rowCount();
         ui->movies->insertRow(row);
-        const QString title = (movie->released().isValid())
+        const QString title = movie->released().isValid()
                                   ? QString("%1 (%2)").arg(movie->title()).arg(movie->released().toString("yyyy"))
                                   : movie->title();
         ui->movies->setItem(row, 0, new QTableWidgetItem(title));
@@ -97,7 +97,7 @@ int MovieListDialog::execWithoutCertification(Certification certification)
         }
         const int row = ui->movies->rowCount();
         ui->movies->insertRow(row);
-        QString title = (movie->released().isValid())
+        QString title = movie->released().isValid()
                             ? QString("%1 (%2)").arg(movie->title()).arg(movie->released().toString("yyyy"))
                             : movie->title();
         ui->movies->setItem(row, 0, new QTableWidgetItem(title));

@@ -38,7 +38,7 @@ QVector<Movie*> fakeMovies()
 
 TEST_CASE("Simple HTML export", "[export][simple]")
 {
-    ExportTemplate exportTemplate;
+    ExportTemplate exportTemplate{mediaelch::DirectoryPath(exportDir())};
     exportTemplate.setName("Test Template");
     exportTemplate.setAuthors({"MediaElch authors"});
     exportTemplate.setTemplateEngine(ExportEngine::Simple);
@@ -60,7 +60,8 @@ TEST_CASE("Simple HTML export", "[export][simple]")
 
     SECTION("contains list of movies")
     {
-        CHECK(moviesHtml.contains("<a href=\"movies/3.htm\">"));
+        const QString movieLink = QStringLiteral("<a href=\"movies/%1.html\">").arg(fakeMovies().at(2)->movieId());
+        CHECK(moviesHtml.contains(movieLink));
         CHECK(moviesHtml.contains("Guardians of the Galaxy"));
         CHECK(moviesHtml.contains("() | Rating: n/a")); // empty year, no rating
     }

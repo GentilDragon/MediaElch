@@ -52,7 +52,7 @@ public:
     QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override
     {
         if (index.column() != 0 || role != Qt::DisplayRole) {
-            return QVariant();
+            return {};
         }
         return sourceModel()->data(mapToSource(index), role);
     }

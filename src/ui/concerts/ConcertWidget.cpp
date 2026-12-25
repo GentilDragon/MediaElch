@@ -31,7 +31,7 @@ ConcertWidget::ConcertWidget(QWidget* parent) : QWidget(parent), ui(new Ui::Conc
     ui->artStackedWidget->setAnimation(QEasingCurve::OutCubic);
     ui->artStackedWidget->setSpeed(300);
 
-#ifndef Q_OS_MAC
+#ifndef Q_OS_MACOS
     QFont nameFont = ui->concertName->font();
     nameFont.setPointSize(nameFont.pointSize() - 4);
     ui->concertName->setFont(nameFont);
@@ -134,7 +134,7 @@ ConcertWidget::~ConcertWidget()
  */
 void ConcertWidget::resizeEvent(QResizeEvent* event)
 {
-    m_savingWidget->move(size().width() / 2 - m_savingWidget->width(), height() / 2 - m_savingWidget->height());
+    m_savingWidget->move((size().width() / 2) - m_savingWidget->width(), (height() / 2) - m_savingWidget->height());
     QWidget::resizeEvent(event);
 }
 
@@ -393,11 +393,13 @@ void ConcertWidget::updateConcertInfo()
     ui->genreCloud->setTags(genres, m_concert->genres());
     ui->tagCloud->setTags(tags, m_concert->tags());
 
-    updateImages(QSet<ImageType>{ImageType::ConcertPoster,
+    updateImages(QSet<ImageType>{
+        ImageType::ConcertPoster,
         ImageType::ConcertBackdrop,
         ImageType::ConcertLogo,
         ImageType::ConcertCdArt,
-        ImageType::ConcertClearArt});
+        ImageType::ConcertClearArt,
+    });
 
     ui->fanarts->setImages(m_concert->extraFanarts(Manager::instance()->mediaCenterInterfaceConcert()));
 
@@ -596,7 +598,7 @@ void ConcertWidget::onAddExtraFanart()
 
     // TODO: Don't use "this", because we don't want to inherit the stylesheet,
     // but we can't pass "nullptr", because otherwise there won't be a modal.
-    auto* imageDialog = new ImageDialog(MainWindow::instance());
+    auto* imageDialog = new ImageDialog(*Settings::instance(), MainWindow::instance());
     imageDialog->setMultiSelection(true);
     imageDialog->setConcert(m_concert);
     imageDialog->setDefaultDownloads(m_concert->backdrops());
@@ -638,7 +640,7 @@ void ConcertWidget::onChooseImage()
 
     // TODO: Don't use "this", because we don't want to inherit the stylesheet,
     // but we can't pass "nullptr", because otherwise there won't be a modal.
-    auto* imageDialog = new ImageDialog(MainWindow::instance());
+    auto* imageDialog = new ImageDialog(*Settings::instance(), MainWindow::instance());
     imageDialog->setConcert(m_concert);
     if (image->imageType() == ImageType::ConcertPoster) {
         imageDialog->setDefaultDownloads(m_concert->posters());

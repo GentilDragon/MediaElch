@@ -51,7 +51,7 @@ TEST_CASE("Movie XML writer for Kodi v18", "[data][movie][kodi][nfo]")
         createAndCompareMovie("movie/kodi_v18_Alien_1979.nfo", [](Movie& movie) {
             // check some details
             CHECK(movie.title() == "Alien");
-            REQUIRE(!movie.ratings().isEmpty());
+            REQUIRE_FALSE(movie.ratings().isEmpty());
             CHECK(movie.ratings().first().voteCount == 7653);
             CHECK(movie.images().posters().size() == 176);  // TODO: currently every thumb is a poster...
             CHECK(movie.images().backdrops().size() == 57); // <fanart>
@@ -192,5 +192,37 @@ TEST_CASE("Movie XML writer for Kodi v18", "[data][movie][kodi][nfo]")
         mediaelch::kodi::MovieXmlWriterGeneric writer(mediaelch::KodiVersion(18), movie);
         const QString actual = writer.getMovieXml(true);
         test::compareXmlAgainstResourceFile(actual, "movie/kodi_v18_movie_all.nfo");
+    }
+}
+
+TEST_CASE("Movie XML defaults to the first available identifier", "[movie][kodi][nfo][uniqueid]")
+{
+    const int identifiers = GENERATE(0, 1, 2, 3, 4, 5, 6, 7);
+    CAPTURE(identifiers);
+
+    Movie movie;
+    if (identifiers & 1) {
+        movie.setImdbId(ImdbId("tt0078748"));
+    }
+    if (identifiers & 2) {
+        movie.setTmdbId(TmdbId(348));
+    }
+    if (identifiers & 4) {
+        movie.setWikidataId(WikidataId("Q103125"));
+    }
+
+    mediaelch::kodi::MovieXmlWriterGeneric writer(mediaelch::KodiVersion(18), movie);
+    QDomDocument doc;
+    REQUIRE(doc.setContent(writer.getMovieXml(true)));
+
+    const auto ids = doc.elementsByTagName("uniqueid");
+    const int expectedCount = ((identifiers & 1) != 0) + ((identifiers & 2) != 0) + ((identifiers & 4) != 0);
+    REQUIRE(ids.size() == expectedCount);
+    for (int i = 0; i < ids.size(); ++i) {
+        CHECK((ids.at(i).toElement().attribute("default") == "true") == (i == 0));
+    }
+    if (expectedCount > 0) {
+        const QString expectedType = (identifiers & 1) ? "imdb" : (identifiers & 2) ? "tmdb" : "wikidata";
+        CHECK(ids.at(0).toElement().attribute("type") == expectedType);
     }
 }

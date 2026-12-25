@@ -58,6 +58,17 @@ void Extractor::extract(QString baseName, QStringList files, QString password)
     connect(process, &QProcess::readyReadStandardOutput, this, &Extractor::onReadyRead);
     connect(process, &QProcess::readyReadStandardError, this, &Extractor::onReadyReadError);
     connect(process, elchOverload<int, QProcess::ExitStatus>(&QProcess::finished), this, &Extractor::onFinished);
+    connect(process, &QProcess::errorOccurred, this, [this, process](QProcess::ProcessError error) {
+        if (error != QProcess::FailedToStart) {
+            return;
+        }
+
+        m_processes.removeAll(process);
+        process->deleteLater();
+        const QString baseName = process->property("baseName").toString();
+        emit sigError(baseName, process->errorString());
+        emit sigFinished(baseName, false);
+    });
     process->setProperty("baseName", baseName);
     process->setProperty("hasError", false);
     process->setWorkingDirectory(fi.path());
@@ -88,12 +99,11 @@ void Extractor::onReadyReadError()
 
 void Extractor::onFinished(int exitCode, QProcess::ExitStatus status)
 {
-    Q_UNUSED(exitCode);
-    Q_UNUSED(status);
     auto* process = dynamic_cast<QProcess*>(QObject::sender());
     m_processes.removeAll(process);
     process->deleteLater();
-    emit sigFinished(process->property("baseName").toString(), !process->property("hasError").toBool());
+    const bool success = status == QProcess::NormalExit && exitCode == 0 && !process->property("hasError").toBool();
+    emit sigFinished(process->property("baseName").toString(), success);
 }
 
 void Extractor::stopExtraction(QString baseName)

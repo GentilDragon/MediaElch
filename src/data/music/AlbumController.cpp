@@ -99,7 +99,7 @@ void AlbumController::loadImage(ImageType type, QUrl url)
     DownloadManagerElement d;
     d.album = m_album;
     d.imageType = type;
-    d.url = url;
+    d.url = std::move(url);
     emit sigLoadingImages(m_album, {type});
     m_downloadManager->addDownload(d);
 }
@@ -138,7 +138,7 @@ void AlbumController::onDownloadFinished(DownloadManagerElement elem)
         image->setRawData(elem.data);
         m_album->bookletModel()->addImage(image);
     } else if (!elem.data.isEmpty()) {
-        ImageCache::instance()->invalidateImages(
+        Manager::instance()->imageCache()->invalidateImages(
             mediaelch::FilePath(Manager::instance()->mediaCenterInterface()->imageFileName(m_album, elem.imageType)));
         m_album->setRawImage(elem.imageType, elem.data);
     }
@@ -161,7 +161,7 @@ void AlbumController::loadData(MusicBrainzId id,
     mediaelch::scraper::AlbumScrapeJob::Config config;
     config.identifier = id.toString();
     config.groupIdentifier = id2.toString();
-    config.details = infos;
+    config.details = std::move(infos);
 
     auto* scrapeJob = scraperInterface->loadAlbum(std::move(config));
     connect(scrapeJob, &mediaelch::scraper::AlbumScrapeJob::loadFinished, this, &AlbumController::scraperLoadDone);

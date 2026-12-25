@@ -4,7 +4,7 @@
 #include "settings/Settings.h"
 #include "ui/main/MainWindow.h"
 
-#ifdef Q_OS_MAC
+#ifdef Q_OS_MACOS
 #    include "ui/MacUiUtilities.h"
 #endif
 
@@ -40,7 +40,7 @@ static QString themeStylesheetName(const QString& theme, const QString& customSt
     QString filename;
     qCDebug(generic) << "Using theme:" << theme;
 
-#ifdef Q_OS_MAC
+#ifdef Q_OS_MACOS
     QString mainWindowTheme;
     if (theme == "auto") {
         mainWindowTheme = mediaelch::ui::macIsInDarkTheme() ? "dark" : "light";
@@ -100,7 +100,7 @@ public:
         QApplication::connect(Settings::instance(), &Settings::sigSettingsSaved, &m_app, [this]() {
             QString newFile = themeStylesheetName(Settings::instance()->theme(), "");
             if (m_stylesheetFile != newFile) {
-                m_stylesheetFile = newFile;
+                m_stylesheetFile = std::move(newFile);
                 loadStylesheet(m_app, m_stylesheetFile, false);
             }
         });

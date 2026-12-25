@@ -4,7 +4,7 @@
 
 namespace mediaelch {
 
-void removeUnicodeSpaces(QString& str);
+void removeUnicodeSpaces(QString& input);
 
 QString removeHtmlEntities(const QString& str);
 
@@ -14,5 +14,8 @@ QString removeHtmlEntities(const QString& str);
 ///   e.g. non-breaking-spaces to normal spaces.  Use this function
 ///   if you want to use content from an HTML page.
 QString normalizeFromHtml(const QString& str);
+
+bool isGenericMovieSearchId(const QString& query);
+QString removeGenericMovieSearchIdPrefix(const QString& query);
 
 } // namespace mediaelch

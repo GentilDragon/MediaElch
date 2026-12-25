@@ -32,7 +32,7 @@ enum class Command
     Info,
     Help,
     Version,
-    CheckVersionUpdate
+    CheckVersionUpdate,
 };
 
 static Command commandFromString(const QString& command)
@@ -94,7 +94,7 @@ commands:
 
 static void printHelp()
 {
-    std::cout << helpMessage << std::endl;
+    std::cout << helpMessage << '\n';
 }
 
 static void printVersion()
@@ -106,10 +106,10 @@ static void printVersion()
 
 static void printUnsupported(QString command)
 {
-    std::cout << "Command '" << command.toStdString() << "' not supported, yet." << std::endl;
+    std::cout << "Command '" << command.toStdString() << "' not supported, yet." << '\n';
 }
 
-static int parseArguments(QApplication& app)
+static int parseArguments(QApplication& app, const DirectorySettings& directories)
 {
     QCommandLineParser parser;
     // custom help option that lists all commands
@@ -134,8 +134,8 @@ static int parseArguments(QApplication& app)
     switch (commandFromString(command)) {
     case Command::Help: printHelp(); return 0;
     case Command::Version: printVersion(); return 0;
-    case Command::List: return mediaelch::cli::list(app, parser);
-    case Command::Reload: return mediaelch::cli::reload(app, parser);
+    case Command::List: return mediaelch::cli::list(app, parser, directories);
+    case Command::Reload: return mediaelch::cli::reload(app, parser, directories);
     case Command::Settings:
     case Command::Sync:
     case Command::Add: printUnsupported(command); return 1;
@@ -155,13 +155,13 @@ static int parseArguments(QApplication& app)
 
         parser.process(app);
         if (command.isEmpty()) {
-            std::cout << "Missing command" << std::endl;
-            std::cout << "Use --help to print help." << std::endl;
+            std::cout << "Missing command" << '\n';
+            std::cout << "Use --help to print help." << '\n';
             return 1;
         }
 
-        std::cout << "Unknown command: " << command.toStdString() << std::endl;
-        std::cout << "Use --help to print help." << std::endl;
+        std::cout << "Unknown command: " << command.toStdString() << '\n';
+        std::cout << "Use --help to print help." << '\n';
 
         return 1;
     }
@@ -183,7 +183,8 @@ int main(int argc, char** argv)
 
     qInstallMessageHandler(mediaelch::cli::messageHandler);
 
-    Settings::instance(QCoreApplication::instance())->loadSettings();
+    Settings& settings = *Settings::instance(QCoreApplication::instance());
+    settings.loadSettings();
 
-    return parseArguments(app);
+    return parseArguments(app, settings.directorySettings());
 }

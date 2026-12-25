@@ -5,6 +5,10 @@
 
 ### Notes
 
+- MediaElch now requires at least Qt 5.9
+- Support for Ubuntu 16.04 has been dropped.
+- Windows packages now require Windows 8 or later with Qt5,
+  or Windows 10 or later with Qt6.
 - The renamer has been worked internally (#1834)  
   If you encounter issues, please let us know.
 - Qt was updated to v6.9.1 for macOS 11 and later.
@@ -30,10 +34,15 @@
 - Improved media codec detection for HDR10 and dolby vision (#1883).
   Thanks to GitHub user `@Quppa` for the help!
 - Music: If an album's cover can't be found, MediaElch may have crashed (#1918)
+- Renamer:
+  - When the target movie folder already existed, the collision counter was
+    appended repeatedly ("Movie 1 2 3") instead of counting up ("Movie 2")
+  - Renaming a movie/concert/episode that has no files no longer risks a crash;
+    it is reported as an error instead
 
 ### Changed
 
-- tbd
+- Default Kodi version is now v21
 
 ### Removed
 

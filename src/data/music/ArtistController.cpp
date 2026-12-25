@@ -98,7 +98,7 @@ void ArtistController::loadImage(ImageType type, QUrl url)
     DownloadManagerElement d;
     d.artist = m_artist;
     d.imageType = type;
-    d.url = url;
+    d.url = std::move(url);
     emit sigLoadingImages(m_artist, {type});
     m_downloadManager->addDownload(d);
 }
@@ -136,7 +136,7 @@ void ArtistController::onDownloadFinished(DownloadManagerElement elem)
         mediaelch::resizeBackdrop(elem.data);
         m_artist->addExtraFanart(elem.data);
     } else if (!elem.data.isEmpty()) {
-        ImageCache::instance()->invalidateImages(
+        Manager::instance()->imageCache()->invalidateImages(
             mediaelch::FilePath(Manager::instance()->mediaCenterInterface()->imageFileName(m_artist, elem.imageType)));
         if (elem.imageType == ImageType::ArtistFanart) {
             mediaelch::resizeBackdrop(elem.data);
@@ -160,7 +160,7 @@ void ArtistController::loadData(MusicBrainzId id,
 
     mediaelch::scraper::ArtistScrapeJob::Config config;
     config.identifier = id.toString();
-    config.details = infos;
+    config.details = std::move(infos);
 
     auto* scrapeJob = scraperInterface->loadArtist(std::move(config));
     connect(scrapeJob, &mediaelch::scraper::ArtistScrapeJob::loadFinished, this, &ArtistController::scraperLoadDone);

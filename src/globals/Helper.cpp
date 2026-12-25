@@ -9,7 +9,7 @@
 #include <QPainter>
 #include <QRegularExpression>
 
-#ifdef Q_OS_MAC
+#ifdef Q_OS_MACOS
 #    include "ui/MacUiUtilities.h"
 #endif
 
@@ -235,7 +235,7 @@ void sanitizeFileName(QString& fileName, const QString& defaultDelimiter)
 
 void sanitizeFolderName(QString& fileName, const QString& defaultDelimiter)
 {
-    return sanitizeFileName(fileName, defaultDelimiter);
+    sanitizeFileName(fileName, defaultDelimiter);
 }
 
 QString appendArticle(const QString& text)
@@ -437,7 +437,7 @@ QColor colorForLabel(ColorLabel label, QString theme)
 {
     // TODO: Introduce enum for main window theme; move macOS detection to settings (?)
 
-#ifdef Q_OS_MAC
+#ifdef Q_OS_MACOS
     if (theme == "auto") {
         theme = mediaelch::ui::macIsInDarkTheme() ? "dark" : "light";
     }
@@ -485,7 +485,7 @@ QIcon iconForLabel(ColorLabel label)
     p.setPen(pen);
     p.drawEllipse(4, 4, 24, 24);
     p.end();
-    return QIcon(pixmap);
+    return {pixmap};
 }
 
 QString matchResolution(int width, int height, const QString& scanType)

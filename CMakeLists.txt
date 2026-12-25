@@ -85,8 +85,14 @@ elseif(MEDIAELCH_FORCE_QT5)
   find_package( QT NAMES     Qt5 COMPONENTS Core NO_MODULE REQUIRED )
 endif()
 
+if(QT_VERSION_MAJOR EQUAL 6)
+  set(MEDIAELCH_MIN_QT_VERSION 6.3)
+else()
+  set(MEDIAELCH_MIN_QT_VERSION 5.9)
+endif()
+
 find_package(
-  Qt${QT_VERSION_MAJOR} REQUIRED
+  Qt${QT_VERSION_MAJOR} ${MEDIAELCH_MIN_QT_VERSION} REQUIRED
   COMPONENTS
     Concurrent
     Core
@@ -112,7 +118,7 @@ endif()
 # Min version required; keep in sync with MediaElch.plist
 # Qt5 CI builds adapt MediaElch.plist before building.
 if(Qt6_FOUND)
-  set(CMAKE_OSX_DEPLOYMENT_TARGET 11)
+  set(CMAKE_OSX_DEPLOYMENT_TARGET 12.0)
   find_package(Qt6 QUIET REQUIRED COMPONENTS Core5Compat)
 else()
   set(CMAKE_OSX_DEPLOYMENT_TARGET 10.13)

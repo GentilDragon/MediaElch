@@ -15,7 +15,7 @@ RenamerDialog::RenamerDialog(QWidget* parent) : QDialog(parent), ui(new Ui::Rena
 
     ui->resultsTable->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
     ui->resultsTable->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
-#ifdef Q_OS_MAC
+#ifdef Q_OS_MACOS
     QFont font = ui->resultsTable->font();
     font.setPointSize(font.pointSize() - 2);
     ui->resultsTable->setFont(font);
@@ -71,9 +71,10 @@ int RenamerDialog::exec()
     QStringList fileNameMultiDefaults = this->fileNameMultiDefaults();
     QStringList dirNameDefaults = directoryNameDefaults();
 
-    QStringList seasonNameDefaults = QStringList{//
+    QStringList seasonNameDefaults = QStringList{
         "Season <season>",
-        "Season <season> - <seasonName>"};
+        "Season <season> - <seasonName>",
+    };
 
     ui->fileNaming->setItems(fileNameDefaults);
     ui->fileNaming->setText(fileName);
@@ -178,18 +179,18 @@ void RenamerDialog::onDryRun()
     renameType(true);
 }
 
-int RenamerDialog::addResultToTable(const QString& oldFileName,
+int RenamerDialog::addResult(const QString& oldFileName,
     const QString& newFileName,
-    Renamer::RenameOperation operation)
+    mediaelch::RenameOperation kind)
 {
-    const QString opString = [operation]() -> QString {
-        switch (operation) {
-        case Renamer::RenameOperation::CreateDir: return tr("Create dir");
-        case Renamer::RenameOperation::Move: return tr("Move");
-        case Renamer::RenameOperation::Rename: return tr("Rename");
+    const QString opString = [kind]() -> QString {
+        switch (kind) {
+        case mediaelch::RenameOperation::CreateDir: return tr("Create dir");
+        case mediaelch::RenameOperation::Move: return tr("Move");
+        case mediaelch::RenameOperation::Rename: return tr("Rename");
         }
         qCCritical(generic) << "[RenamerDialog] RenameOperation: Missing case.";
-        return QString("");
+        return {""};
     }();
 
     QFont font = ui->resultsTable->font();
@@ -205,17 +206,17 @@ int RenamerDialog::addResultToTable(const QString& oldFileName,
     return row;
 }
 
-void RenamerDialog::setResultStatus(int row, Renamer::RenameResult result)
+void RenamerDialog::updateResultStatus(int entry, mediaelch::RenameResult result)
 {
     for (int col = 0, n = ui->resultsTable->columnCount(); col < n; ++col) {
-        if (result == Renamer::RenameResult::Failed) {
-            ui->resultsTable->item(row, col)->setBackground(QColor(242, 222, 222));
-            ui->resultsTable->item(row, col)->setForeground(QColor(0, 0, 0));
+        if (result == mediaelch::RenameResult::Failed) {
+            ui->resultsTable->item(entry, col)->setBackground(QColor(242, 222, 222));
+            ui->resultsTable->item(entry, col)->setForeground(QColor(0, 0, 0));
         }
     }
 }
 
-void RenamerDialog::appendResultText(QString str)
+void RenamerDialog::appendMessage(QString text)
 {
-    ui->results->append(str);
+    ui->results->append(text);
 }

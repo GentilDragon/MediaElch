@@ -22,12 +22,14 @@ TmdbImages::TmdbImages(QObject* parent) : ImageProvider(parent)
     m_meta.termsOfService = "https://www.themoviedb.org/terms-of-use";
     m_meta.privacyPolicy = "https://www.themoviedb.org/privacy-policy";
     m_meta.help = "https://www.themoviedb.org/talk";
-    m_meta.supportedImageTypes = {  //
+    m_meta.supportedImageTypes = {
+        //
         ImageType::MovieLogo,       //
         ImageType::MovieBackdrop,   //
         ImageType::MoviePoster,     //
         ImageType::ConcertBackdrop, //
-        ImageType::ConcertPoster};
+        ImageType::ConcertPoster,
+    };
     // For officially supported languages, see:
     // https://developers.themoviedb.org/3/configuration/get-primary-translations
     m_meta.supportedLanguages = TmdbMovieConfiguration::supportedLanguages();

@@ -9,6 +9,7 @@
 #include "log/Log.h"
 #include "media/ImageCache.h"
 #include "media/ImageCapture.h"
+#include "media/MediaInfoFile.h"
 #include "ui/UiUtils.h"
 #include "ui/image/ImageDialog.h"
 #include "ui/main/MainWindow.h"
@@ -36,7 +37,7 @@ TvShowWidgetEpisode::TvShowWidgetEpisode(QWidget* parent) :
 
     ui->lblReloadStreamDetailsError->setVisible(false);
 
-#ifndef Q_OS_MAC
+#ifndef Q_OS_MACOS
     QFont nameFont = ui->episodeName->font();
     nameFont.setPointSize(nameFont.pointSize() - 4);
     ui->episodeName->setFont(nameFont);
@@ -194,7 +195,7 @@ TvShowWidgetEpisode::~TvShowWidgetEpisode()
  */
 void TvShowWidgetEpisode::resizeEvent(QResizeEvent* event)
 {
-    m_savingWidget->move(size().width() / 2 - m_savingWidget->width(), height() / 2 - m_savingWidget->height());
+    m_savingWidget->move((size().width() / 2) - m_savingWidget->width(), (height() / 2) - m_savingWidget->height());
     QWidget::resizeEvent(event);
 }
 
@@ -414,7 +415,7 @@ void TvShowWidgetEpisode::updateEpisodeInfo()
     ui->displaySeason->setValue(m_episode->displaySeason().toInt());
     ui->displayEpisode->setValue(m_episode->displayEpisode().toInt());
 
-    ui->ratings->setRatings(&(m_episode->ratings()));
+    ui->ratings->setRatings(&m_episode->ratings());
 
     ui->top250->setValue(m_episode->top250());
     ui->firstAired->setDate(m_episode->firstAired());
@@ -792,7 +793,7 @@ void TvShowWidgetEpisode::onChooseThumbnail()
 
     // TODO: Don't use "this", because we don't want to inherit the stylesheet,
     // but we can't pass "nullptr", because otherwise there won't be a modal.
-    auto* imageDialog = new ImageDialog(MainWindow::instance());
+    auto* imageDialog = new ImageDialog(*Settings::instance(), MainWindow::instance());
     imageDialog->setTvShowEpisode(m_episode);
     QVector<Poster> posters;
     if (!m_episode->thumbnail().isEmpty()) {
@@ -831,7 +832,7 @@ void TvShowWidgetEpisode::onImageDropped(ImageType imageType, QUrl imageUrl)
     emit sigSetActionSaveEnabled(false, MainWidgets::TvShows);
     DownloadManagerElement d;
     d.imageType = ImageType::TvShowEpisodeThumb;
-    d.url = imageUrl;
+    d.url = std::move(imageUrl);
     d.episode = m_episode;
     d.directDownload = true;
     m_imageDownloadManager->addDownload(d);
@@ -850,7 +851,7 @@ void TvShowWidgetEpisode::onPosterDownloadFinished(DownloadManagerElement elem)
         if (m_episode == elem.episode) {
             ui->thumbnail->setImage(elem.data);
         }
-        ImageCache::instance()->invalidateImages(mediaelch::FilePath(
+        Manager::instance()->imageCache()->invalidateImages(mediaelch::FilePath(
             Manager::instance()->mediaCenterInterface()->imageFileName(elem.episode, ImageType::TvShowEpisodeThumb)));
         elem.episode->setThumbnailImage(elem.data);
     }
@@ -942,7 +943,7 @@ void TvShowWidgetEpisode::onRemoveWriter()
         return;
     }
 
-    auto writer = ui->writers->item(row, 0)->data(Qt::UserRole).value<QString*>();
+    auto* writer = ui->writers->item(row, 0)->data(Qt::UserRole).value<QString*>();
     m_episode->removeWriter(writer);
     ui->writers->blockSignals(true);
     ui->writers->removeRow(row);
@@ -956,7 +957,7 @@ void TvShowWidgetEpisode::onRemoveWriter()
  */
 void TvShowWidgetEpisode::onWriterEdited(QTableWidgetItem* item)
 {
-    auto writer = ui->writers->item(item->row(), 0)->data(Qt::UserRole).value<QString*>();
+    auto* writer = ui->writers->item(item->row(), 0)->data(Qt::UserRole).value<QString*>();
     writer->clear();
     writer->append(item->text());
     m_episode->setChanged(true);
@@ -1082,7 +1083,7 @@ void TvShowWidgetEpisode::onLastPlayedChange(QDateTime dateTime)
 void TvShowWidgetEpisode::onStudioChange(QString text)
 {
     QStringList networks = text.split(",", ElchSplitBehavior::SkipEmptyParts);
-    for (auto& network : networks) {
+    for (QString& network : networks) {
         network = network.trimmed();
     }
     m_episode->setNetworks(networks);
@@ -1167,7 +1168,7 @@ void TvShowWidgetEpisode::onRemoveTag(QString tag)
 
 void TvShowWidgetEpisode::onActorEdited(QTableWidgetItem* item)
 {
-    auto actor = ui->actors->item(item->row(), 1)->data(Qt::UserRole).value<Actor*>();
+    auto* actor = ui->actors->item(item->row(), 1)->data(Qt::UserRole).value<Actor*>();
     if (item->column() == 0) {
         actor->name = item->text();
     } else if (item->column() == 1) {
@@ -1204,7 +1205,7 @@ void TvShowWidgetEpisode::onRemoveActor()
         return;
     }
 
-    auto actor = ui->actors->item(row, 1)->data(Qt::UserRole).value<Actor*>();
+    auto* actor = ui->actors->item(row, 1)->data(Qt::UserRole).value<Actor*>();
     m_episode->removeActor(actor);
     ui->actors->blockSignals(true);
     ui->actors->removeRow(row);
@@ -1221,7 +1222,7 @@ void TvShowWidgetEpisode::onActorChanged()
         return;
     }
 
-    auto actor = ui->actors->item(ui->actors->currentRow(), 1)->data(Qt::UserRole).value<Actor*>();
+    auto* actor = ui->actors->item(ui->actors->currentRow(), 1)->data(Qt::UserRole).value<Actor*>();
     if (!actor->image.isNull()) {
         QImage img = QImage::fromData(actor->image);
         ui->actor->setPixmap(QPixmap::fromImage(img).scaled(120, 180, Qt::KeepAspectRatio, Qt::SmoothTransformation));
@@ -1251,8 +1252,8 @@ void TvShowWidgetEpisode::onChangeActorImage()
             QByteArray ba;
             QBuffer buffer(&ba);
             img.save(&buffer, "jpg", 100);
-            auto actor = ui->actors->item(ui->actors->currentRow(), 1)->data(Qt::UserRole).value<Actor*>();
-            actor->image = ba;
+            auto* actor = ui->actors->item(ui->actors->currentRow(), 1)->data(Qt::UserRole).value<Actor*>();
+            actor->image = std::move(ba);
             actor->imageHasChanged = true;
             onActorChanged();
             m_episode->setChanged(true);
@@ -1280,7 +1281,10 @@ void TvShowWidgetEpisode::onCaptureImage(ImageType type)
     }
     auto dimensions = Settings::instance()->advanced()->episodeThumbnailDimensions();
     QImage img;
-    if (!ImageCapture::captureImage(m_episode->files().first(), m_episode->streamDetails(), dimensions, img, false)) {
+    const AdvancedSettings& advanced = *Settings::instance()->advanced();
+    const mediaelch::MediaInfoConfig mediaInfoConfig{advanced.audioCodecMappings(), advanced.videoCodecMappings()};
+    if (!ImageCapture::captureImage(
+            m_episode->files().first(), m_episode->streamDetails(), dimensions, img, mediaInfoConfig, false)) {
         return;
     }
 
@@ -1290,7 +1294,7 @@ void TvShowWidgetEpisode::onCaptureImage(ImageType type)
     img.save(&buffer, "JPG", 85);
 
     ui->thumbnail->setImage(ba);
-    ImageCache::instance()->invalidateImages(mediaelch::FilePath(
+    Manager::instance()->imageCache()->invalidateImages(mediaelch::FilePath(
         Manager::instance()->mediaCenterInterface()->imageFileName(m_episode, ImageType::TvShowEpisodeThumb)));
     m_episode->setThumbnailImage(ba);
 }

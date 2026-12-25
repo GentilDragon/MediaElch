@@ -1,5 +1,6 @@
 #include "ui/small_widgets/ClosableImage.h"
 
+#include "globals/Manager.h"
 #include "settings/Settings.h"
 #include "ui/image/ImagePreviewDialog.h"
 #include "ui/main/MainWindow.h"
@@ -121,8 +122,8 @@ void ClosableImage::paintEvent(QPaintEvent* event)
     }
 
     if (!m_pixmapForCloseAnimation.isNull()) {
-        const int h = height() * (width() - 2 * m_mySize) / width();
-        const int w = static_cast<int>((width() - 2 * m_mySize) * devicePixelRatioF());
+        const int h = height() * (width() - (2 * m_mySize)) / width();
+        const int w = static_cast<int>((width() - (2 * m_mySize)) * devicePixelRatioF());
         p.drawPixmap(m_mySize, (height() - h) / 2, m_pixmapForCloseAnimation.scaledToWidth(w));
         return;
     }
@@ -137,8 +138,7 @@ void ClosableImage::paintEvent(QPaintEvent* event)
         origHeight = img.height();
         img = img.scaledToWidth(w, Qt::SmoothTransformation);
     } else if (m_imageFromPath != nullptr && !m_imageFromPath->isNull()) {
-        img = m_imageFromPath->image(); // ImageCache::instance()->image(mediaelch::FilePath(m_imagePath), w, 0,
-                                        // origWidth, origHeight);
+        img = m_imageFromPath->image();
         origWidth = m_imageFromPath->originalSize().width();
         origHeight = m_imageFromPath->originalSize().height();
         img = img.scaledToWidth(w, Qt::SmoothTransformation);
@@ -204,7 +204,7 @@ void ClosableImage::setImageFromPath(const mediaelch::FilePath& image)
     clear();
     setLoading(true);
     const int w = imageWith();
-    m_imageFromPath = ImageCache::instance()->loadImageAsync(image, QSize{w, 0});
+    m_imageFromPath = Manager::instance()->imageCache()->loadImageAsync(image, QSize{w, 0});
     connect(m_imageFromPath.get(),
         &mediaelch::AsyncImage::sigLoaded,
         this,
@@ -214,9 +214,10 @@ void ClosableImage::setImageFromPath(const mediaelch::FilePath& image)
 
 void ClosableImage::onAsyncImageLoaded()
 {
-    // TODO: Handle the case that m_imageFromPath was changed before the signal was emitted.
-    //       Can that happen? Should only happen for queued events, as otherwise the object was deleted.
-    MediaElch_Expects(m_imageFromPath != nullptr);
+    // Ignore stale callbacks after clearing or replacing the requested image.
+    if (m_imageFromPath == nullptr || sender() != m_imageFromPath.get()) {
+        return;
+    }
     setLoading(false);
     QSize size = m_imageFromPath->image().size();
     updateSize(size.width(), size.height());
@@ -249,14 +250,15 @@ int ClosableImage::imageWith() const
 
 void ClosableImage::updateSize(int imageWidth, int imageHeight)
 {
-    int zoomSpace = (m_showZoomAndResolution) ? 20 : 0;
+    int zoomSpace = m_showZoomAndResolution ? 20 : 0;
     if (m_scaleTo == Qt::Horizontal) {
         // scale to width
         setFixedWidth(m_fixedSize);
         if (imageWidth == 0 || imageHeight == 0) {
             setFixedHeight((m_fixedHeight != 0) ? m_fixedHeight : 135);
         } else {
-            int calcHeight = qCeil(((static_cast<qreal>(width()) - 9.0) / imageWidth) * imageHeight + 7.0 + zoomSpace);
+            int calcHeight =
+                qCeil((((static_cast<qreal>(width()) - 9.0) / imageWidth) * imageHeight) + 7.0 + zoomSpace);
             setFixedHeight((m_fixedHeight != 0 && calcHeight < m_fixedHeight) ? m_fixedHeight : calcHeight);
         }
     } else {
@@ -265,7 +267,7 @@ void ClosableImage::updateSize(int imageWidth, int imageHeight)
         if (imageWidth == 0 || imageHeight == 0) {
             setFixedWidth(180);
         } else {
-            setFixedWidth(qCeil(((static_cast<qreal>(height()) - 7.0 - zoomSpace) / imageHeight) * imageWidth + 9.0));
+            setFixedWidth(qCeil((((static_cast<qreal>(height()) - 7.0 - zoomSpace) / imageHeight) * imageWidth) + 9.0));
         }
     }
     update();
@@ -317,7 +319,7 @@ void ClosableImage::setDefaultPixmap(QPixmap pixmap, bool useDefaultBorder)
     const int h = static_cast<int>((height() - borderHeight) * ratio);
     pixmap = pixmap.scaled(w, h, Qt::KeepAspectRatio, Qt::SmoothTransformation);
     pixmap.setDevicePixelRatio(ratio);
-    m_defaultPixmap = pixmap;
+    m_defaultPixmap = std::move(pixmap);
 }
 
 void ClosableImage::setClickable(bool clickable)

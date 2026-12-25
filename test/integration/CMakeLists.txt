@@ -4,9 +4,18 @@ target_sources(
   mediaelch_test_integration
   PRIVATE
     main.cpp
+    database/testDatabase.cpp
+    database/testMediaPersistence.cpp
+    database/testMusicPersistence.cpp
+    database/testPersistence.cpp
     database/testSchema.cpp
+    database/testSqliteTransaction.cpp
     export/testSimpleExport.cpp
     file/testPath.cpp
+    media/testMediaInfoFile.cpp
+    renamer/testEpisodeRenamer.cpp
+    renamer/testMovieRenamer.cpp
+    media_center/testKodiMovieArtwork.cpp
     media_center/testKodi_v18_concert.cpp
     media_center/testKodi_v18_episode.cpp
     media_center/testKodi_v18_movie.cpp

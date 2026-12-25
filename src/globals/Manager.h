@@ -19,7 +19,8 @@
 #include "scrapers/image/FanartTv.h"
 #include "scrapers/image/ImageProvider.h"
 #include "scrapers/trailer/TrailerProvider.h"
-#include "settings/KodiSettings.h"
+#include "settings/KodiSyncSettings.h"
+#include "settings/KodiXmlSettings.h"
 #include "settings/Settings.h"
 #include "ui/main/FileScannerDialog.h"
 #include "ui/main/MyIconFont.h"
@@ -38,6 +39,8 @@ class CsvExportModule;
 } // namespace mediaelch
 
 class MediaCenterInterface;
+class ImageCache;
+class ExportTemplateLoader;
 
 /// \brief Central class for various instances, e.g. scrapers and database.
 class Manager : public QObject
@@ -59,6 +62,8 @@ public:
     ELCH_NODISCARD ConcertFileSearcher* concertFileSearcher();
     ELCH_NODISCARD MusicFileSearcher* musicFileSearcher();
     ELCH_NODISCARD Database* database();
+    ELCH_NODISCARD ImageCache* imageCache();
+    ELCH_NODISCARD ExportTemplateLoader* exportTemplateLoader();
     ELCH_NODISCARD MovieModel* movieModel();
     ELCH_NODISCARD TvShowModel* tvShowModel();
     ELCH_NODISCARD ConcertModel* concertModel();
@@ -72,12 +77,13 @@ public:
     void setMusicFilesWidget(MusicFilesWidget* widget);
     void setFileScannerDialog(FileScannerDialog* dialog);
 
-    ELCH_NODISCARD mediaelch::KodiSettings* kodiSettings();
+    ELCH_NODISCARD mediaelch::KodiSyncSettings* kodiSyncSettings();
 
     ELCH_NODISCARD mediaelch::exporter::CsvExportModule& csvExportModule();
 
 private:
-    mediaelch::KodiSettings* m_kodiSettings;
+    mediaelch::KodiSyncSettings* m_kodiSyncSettings;
+    std::unique_ptr<mediaelch::KodiXmlSettings> m_kodiXmlSettings;
     QVector<MediaCenterInterface*> m_mediaCenters;
     QVector<MediaCenterInterface*> m_mediaCentersTvShow;
     QVector<MediaCenterInterface*> m_mediaCentersConcert;
@@ -93,6 +99,8 @@ private:
     ConcertModel* m_concertModel = nullptr;
     MusicModel* m_musicModel = nullptr;
     Database* m_database = nullptr;
+    ImageCache* m_imageCache = nullptr;
+    ExportTemplateLoader* m_exportTemplateLoader = nullptr;
     std::unique_ptr<mediaelch::MoviePersistence> m_moviePersistence;
     std::unique_ptr<mediaelch::TvShowPersistence> m_tvShowPersistence;
     std::unique_ptr<mediaelch::ConcertPersistence> m_concertPersistence;

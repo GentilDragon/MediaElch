@@ -2,16 +2,19 @@
 
 #include "data/tv_show/TvShow.h"
 #include "database/Database.h"
+#include "database/SqliteTransaction.h"
 #include "globals/Manager.h"
 #include "log/Log.h"
 #include "media_center/kodi/EpisodeXmlWriter.h"
 
+#include <QSqlError>
 #include <QSqlQuery>
 #include <QSqlRecord>
 
 namespace mediaelch {
 
-TvShowPersistence::TvShowPersistence(Database& db) : m_db(db)
+TvShowPersistence::TvShowPersistence(Database& db, QObject* loadedObjectParent) :
+    m_db(db), m_loadedObjectParent(loadedObjectParent)
 {
 }
 
@@ -36,18 +39,18 @@ void TvShowPersistence::add(TvShow* show, DirectoryPath path)
     query.bindValue(":dir", show->dir().toString().toUtf8());
     query.exec();
     if (query.next()) {
-        show->setShowMissingEpisodes(query.value(query.record().indexOf("showMissingEpisodes")).toInt() == 1);
+        show->setShowMissingEpisodes(query.value(query.record().indexOf("showMissingEpisodes")).toInt() == 1, false);
         show->setHideSpecialsInMissingEpisodes(
-            query.value(query.record().indexOf("hideSpecialsInMissingEpisodes")).toInt() == 1);
+            query.value(query.record().indexOf("hideSpecialsInMissingEpisodes")).toInt() == 1, false);
     } else {
         query.prepare("INSERT INTO showsSettings(showMissingEpisodes, hideSpecialsInMissingEpisodes, dir, tmdbid, url) "
                       "VALUES(0, 0, :dir, :tmdbid, :url)");
         query.bindValue(":dir", show->dir().toString().toUtf8());
-        query.bindValue(":tmdbid", show->tmdbId().toString());
+        query.bindValue(":tmdbid", show->tmdbId().isValid() ? show->tmdbId().toString() : QStringLiteral(""));
         query.bindValue(":url", show->episodeGuideUrl().isEmpty() ? "" : show->episodeGuideUrl());
         query.exec();
-        show->setShowMissingEpisodes(false);
-        show->setHideSpecialsInMissingEpisodes(false);
+        show->setShowMissingEpisodes(false, false);
+        show->setHideSpecialsInMissingEpisodes(false, false);
     }
 }
 
@@ -62,15 +65,15 @@ void TvShowPersistence::setShowMissingEpisodes(TvShow* show, bool showMissing)
         query.prepare("UPDATE showsSettings SET showMissingEpisodes=:show, url=:url, tmdbid=:tmdbid WHERE dir=:dir");
         query.bindValue(":show", showMissing ? 1 : 0);
         query.bindValue(":dir", show->dir().toString().toUtf8());
-        query.bindValue(":tmdbid", show->tmdbId().toString());
+        query.bindValue(":tmdbid", show->tmdbId().isValid() ? show->tmdbId().toString() : QStringLiteral(""));
         query.bindValue(":url", show->episodeGuideUrl().isEmpty() ? "" : show->episodeGuideUrl());
         query.exec();
     } else {
-        query.prepare(
-            "INSERT INTO showsSettings(showMissingEpisodes, dir, tmdbid, url) VALUES(:show, :dir, :tmdbid, :url)");
+        query.prepare("INSERT INTO showsSettings(showMissingEpisodes, hideSpecialsInMissingEpisodes, dir, tmdbid, url) "
+                      "VALUES(:show, 0, :dir, :tmdbid, :url)");
         query.bindValue(":dir", show->dir().toString().toUtf8());
         query.bindValue(":url", show->episodeGuideUrl().isEmpty() ? "" : show->episodeGuideUrl());
-        query.bindValue(":tmdbid", show->tmdbId().toString());
+        query.bindValue(":tmdbid", show->tmdbId().isValid() ? show->tmdbId().toString() : QStringLiteral(""));
         query.bindValue(":show", showMissing ? 1 : 0);
         query.exec();
     }
@@ -86,17 +89,17 @@ void TvShowPersistence::setHideSpecialsInMissingEpisodes(TvShow* show, bool hide
     if (query.next()) {
         query.prepare(
             "UPDATE showsSettings SET hideSpecialsInMissingEpisodes=:hide, url=:url, tmdbid=:tmdbid WHERE dir=:dir");
-        query.bindValue(":show", hideSpecials ? 1 : 0);
+        query.bindValue(":hide", hideSpecials ? 1 : 0);
         query.bindValue(":dir", show->dir().toString().toUtf8());
-        query.bindValue(":tmdbid", show->tmdbId().toString());
+        query.bindValue(":tmdbid", show->tmdbId().isValid() ? show->tmdbId().toString() : QStringLiteral(""));
         query.bindValue(":url", show->episodeGuideUrl().isEmpty() ? "" : show->episodeGuideUrl());
         query.exec();
     } else {
-        query.prepare("INSERT INTO showsSettings(hideSpecialsInMissingEpisodes, dir, tmdbid, url) VALUES(:hide, :dir, "
-                      ":tmdbid, :url)");
+        query.prepare("INSERT INTO showsSettings(showMissingEpisodes, hideSpecialsInMissingEpisodes, dir, tmdbid, url) "
+                      "VALUES(0, :hide, :dir, :tmdbid, :url)");
         query.bindValue(":dir", show->dir().toString().toUtf8());
         query.bindValue(":url", show->episodeGuideUrl().isEmpty() ? "" : show->episodeGuideUrl());
-        query.bindValue(":tmdbid", show->tmdbId().toString());
+        query.bindValue(":tmdbid", show->tmdbId().isValid() ? show->tmdbId().toString() : QStringLiteral(""));
         query.bindValue(":hide", hideSpecials ? 1 : 0);
         query.exec();
     }
@@ -138,29 +141,42 @@ void TvShowPersistence::update(TvShow* show)
     query.bindValue(":show", show->showMissingEpisodes());
     query.bindValue(":hide", show->hideSpecialsInMissingEpisodes());
     query.bindValue(":idShow", id.toInt());
-    query.bindValue(":tmdbid", show->tmdbId().toString());
+    query.bindValue(":tmdbid", show->tmdbId().isValid() ? show->tmdbId().toString() : QStringLiteral(""));
     query.bindValue(":url", show->episodeGuideUrl().isEmpty() ? "" : show->episodeGuideUrl());
     query.exec();
 }
 
 void TvShowPersistence::update(TvShowEpisode* episode)
 {
+    SqliteTransaction transaction(db());
+    if (!transaction.isActive()) {
+        return;
+    }
+
     QSqlQuery query(db());
     query.prepare("UPDATE episodes SET content=:content WHERE idEpisode=:id");
     query.bindValue(":content", episode->nfoContent().isEmpty() ? "" : episode->nfoContent());
     query.bindValue(":id", episode->databaseId().toInt());
-    query.exec();
+    if (!transaction.exec(query)) {
+        return;
+    }
 
     query.prepare("DELETE FROM episodeFiles WHERE idEpisode=:idEpisode");
     query.bindValue(":idEpisode", episode->databaseId().toInt());
-    query.exec();
+    if (!transaction.exec(query)) {
+        return;
+    }
 
     for (const FilePath& file : episode->files()) {
         query.prepare("INSERT INTO episodeFiles(idEpisode, file) VALUES(:idEpisode, :file)");
         query.bindValue(":idEpisode", episode->databaseId().toInt());
         query.bindValue(":file", file.toString().toUtf8());
-        query.exec();
+        if (!transaction.exec(query)) {
+            return;
+        }
     }
+
+    transaction.commit();
 }
 
 int TvShowPersistence::showCount(DirectoryPath path)
@@ -186,7 +202,8 @@ QVector<TvShow*> TvShowPersistence::showsInDirectory(DirectoryPath path)
     query.exec();
     while (query.next()) {
         mediaelch::DirectoryPath dir(QString::fromUtf8(query.value(query.record().indexOf("dir")).toByteArray()));
-        auto* show = new TvShow(dir, Manager::instance()->tvShowFileSearcher());
+        auto* show = new TvShow(
+            dir, m_loadedObjectParent != nullptr ? m_loadedObjectParent : Manager::instance()->tvShowFileSearcher());
         show->setDatabaseId(query.value(query.record().indexOf("idShow")).toInt());
         show->setNfoContent(QString::fromUtf8(query.value(query.record().indexOf("content")).toByteArray()));
         shows.append(show);
@@ -312,24 +329,29 @@ mediaelch::DatabaseId TvShowPersistence::showsSettingsId(TvShow* show)
         return query.value(0).toInt();
     }
 
-    query.prepare("INSERT INTO showsSettings(showMissingEpisodes, hideSpecialsInMissingEpisodes, dir) VALUES(:show, "
-                  ":hide, :dir)");
+    query.prepare("INSERT INTO showsSettings(showMissingEpisodes, hideSpecialsInMissingEpisodes, dir, tmdbid, url) "
+                  "VALUES(:show, :hide, :dir, :tmdbid, :url)");
     query.bindValue(":dir", show->dir().toString().toUtf8());
     query.bindValue(":show", 0);
     query.bindValue(":hide", 0);
-    query.exec();
+    query.bindValue(":tmdbid", show->tmdbId().isValid() ? show->tmdbId().toString() : QStringLiteral(""));
+    query.bindValue(":url", show->episodeGuideUrl().isEmpty() ? "" : show->episodeGuideUrl());
+    if (!query.exec()) {
+        qCWarning(generic) << "[Database] Could not create TV show settings:" << query.lastError().text();
+        return {};
+    }
     return query.lastInsertId().toInt();
 }
 
-void TvShowPersistence::clearEpisodeList(mediaelch::DatabaseId showsSettingsId)
+bool TvShowPersistence::clearEpisodeList(mediaelch::DatabaseId showsSettingsId)
 {
     QSqlQuery query(db());
     query.prepare("UPDATE showsEpisodes SET updated=0 WHERE idShow=:idShow");
     query.bindValue(":idShow", showsSettingsId.toInt());
-    query.exec();
+    return query.exec();
 }
 
-void TvShowPersistence::addEpisodeToShowList(TvShowEpisode* episode,
+bool TvShowPersistence::addEpisodeToShowList(TvShowEpisode* episode,
     mediaelch::DatabaseId showsSettingsId,
     TmdbId tmdbId)
 {
@@ -337,18 +359,42 @@ void TvShowPersistence::addEpisodeToShowList(TvShowEpisode* episode,
     const QByteArray xmlContent = xmlWriter.getEpisodeXml();
 
     QSqlQuery query(db());
-    query.prepare("SELECT idEpisode FROM showsEpisodes WHERE tmdbid=:tmdbId");
-    query.bindValue(":tmdbId", tmdbId.toString());
-    query.exec();
+    const QString tmdbIdValue = tmdbId.isValid() ? tmdbId.toString() : QStringLiteral("");
+    if (tmdbId.isValid()) {
+        // An episode may gain a TMDb ID after previously being scraped from another source.
+        query.prepare("SELECT idEpisode FROM showsEpisodes WHERE idShow=:idShow AND "
+                      "(tmdbid=:tmdbId OR (tmdbid='' AND seasonNumber=:seasonNumber AND episodeNumber=:episodeNumber)) "
+                      "ORDER BY (tmdbid=:tmdbId) DESC LIMIT 1");
+        query.bindValue(":tmdbId", tmdbIdValue);
+    } else {
+        if (episode->seasonNumber().toInt() < 0 || episode->episodeNumber().toInt() < 0) {
+            qCWarning(generic) << "[Database] Cannot cache an episode without a TMDb ID or season/episode numbers";
+            return false;
+        }
+        query.prepare("SELECT idEpisode FROM showsEpisodes WHERE idShow=:idShow "
+                      "AND seasonNumber=:seasonNumber AND episodeNumber=:episodeNumber LIMIT 1");
+    }
+    query.bindValue(":idShow", showsSettingsId.toInt());
+    query.bindValue(":seasonNumber", episode->seasonNumber().toInt());
+    query.bindValue(":episodeNumber", episode->episodeNumber().toInt());
+    if (!query.exec()) {
+        qCWarning(generic) << "[Database] Could not look up cached episode:" << query.lastError().text();
+        return false;
+    }
     if (query.next()) {
         const int idEpisode = query.value(0).toInt();
         query.prepare("UPDATE showsEpisodes SET seasonNumber=:seasonNumber, episodeNumber=:episodeNumber, updated=1, "
-                      "content=:content WHERE idEpisode=:idEpisode");
+                      "content=:content, tmdbid=CASE WHEN :tmdbId='' THEN tmdbid ELSE :tmdbId END "
+                      "WHERE idEpisode=:idEpisode");
         query.bindValue(":content", xmlContent.isEmpty() ? "" : xmlContent);
         query.bindValue(":idEpisode", idEpisode);
+        query.bindValue(":tmdbId", tmdbIdValue);
         query.bindValue(":seasonNumber", episode->seasonNumber().toInt());
         query.bindValue(":episodeNumber", episode->episodeNumber().toInt());
-        query.exec();
+        if (!query.exec()) {
+            qCWarning(generic) << "[Database] Could not store cached episode:" << query.lastError().text();
+            return false;
+        }
     } else {
         query.prepare("INSERT INTO showsEpisodes(content, idShow, seasonNumber, episodeNumber, tmdbid, updated) "
                       "VALUES(:content, :idShow, :seasonNumber, :episodeNumber, :tmdbId, 1)");
@@ -356,17 +402,35 @@ void TvShowPersistence::addEpisodeToShowList(TvShowEpisode* episode,
         query.bindValue(":idShow", showsSettingsId.toInt());
         query.bindValue(":seasonNumber", episode->seasonNumber().toInt());
         query.bindValue(":episodeNumber", episode->episodeNumber().toInt());
-        query.bindValue(":tmdbId", tmdbId.toString());
-        query.exec();
+        query.bindValue(":tmdbId", tmdbIdValue);
+        if (!query.exec()) {
+            qCWarning(generic) << "[Database] Could not store cached episode:" << query.lastError().text();
+            return false;
+        }
     }
+    return true;
 }
 
-void TvShowPersistence::cleanUpEpisodeList(mediaelch::DatabaseId showsSettingsId)
+bool TvShowPersistence::cleanUpEpisodeList(mediaelch::DatabaseId showsSettingsId)
 {
     QSqlQuery query(db());
     query.prepare("DELETE FROM showsEpisodes WHERE idShow=:idShow AND updated=0");
     query.bindValue(":idShow", showsSettingsId.toInt());
-    query.exec();
+    return query.exec();
+}
+
+bool TvShowPersistence::replaceEpisodeList(DatabaseId settingsId, const QVector<TvShowEpisode*>& episodes)
+{
+    SqliteTransaction transaction(db());
+    if (!settingsId.isValid() || !transaction.isActive() || !clearEpisodeList(settingsId)) {
+        return false;
+    }
+    for (auto* episode : episodes) {
+        if (episode == nullptr || !addEpisodeToShowList(episode, settingsId, episode->tmdbId())) {
+            return false;
+        }
+    }
+    return cleanUpEpisodeList(settingsId) && transaction.commit();
 }
 
 QVector<TvShowEpisode*> TvShowPersistence::showsEpisodes(TvShow* show)

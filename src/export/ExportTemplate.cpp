@@ -2,12 +2,12 @@
 
 #include "Version.h"
 #include "log/Log.h"
-#include "settings/Settings.h"
 
 #include <QDir>
 #include <QStringList>
 
-ExportTemplate::ExportTemplate(QObject* parent) : QObject(parent), m_fileExt("html")
+ExportTemplate::ExportTemplate(mediaelch::DirectoryPath templatesDirectory, QObject* parent) :
+    QObject(parent), m_templatesDirectory{std::move(templatesDirectory)}, m_fileExt("html")
 {
 }
 
@@ -82,7 +82,7 @@ void ExportTemplate::setMediaElchVersionMax(mediaelch::VersionInfo maxVersion)
 
 void ExportTemplate::setDirectory(mediaelch::DirectoryPath templateDirectory)
 {
-    m_directory = templateDirectory;
+    m_directory = std::move(templateDirectory);
 }
 
 void ExportTemplate::setFileExt(QString fileExt)
@@ -270,7 +270,7 @@ mediaelch::DirectoryPath ExportTemplate::getTemplateLocation()
     if (m_directory.isValid()) {
         return m_directory;
     }
-    return Settings::instance()->exportTemplatesDir().subDir(identifier());
+    return m_templatesDirectory.subDir(identifier());
 }
 
 void ExportTemplate::copyTo(mediaelch::DirectoryPath path)
@@ -353,7 +353,7 @@ QDebug operator<<(QDebug dbg, const ExportTemplate& exportTemplate)
     out.append(QString("  Version:          ").append(exportTemplate.version()).append(newline));
     out.append(QString("  Remote Version:   ").append(exportTemplate.remoteVersion()).append(newline));
     out.append(QString("  Remote File:      ").append(exportTemplate.remoteFile()).append(newline));
-    out.append(QString("  Installed:        ").append((exportTemplate.isInstalled()) ? "yes" : "no").append(newline));
+    out.append(QString("  Installed:        ").append(exportTemplate.isInstalled() ? "yes" : "no").append(newline));
     out.append(QString("  Remote:           ").append((exportTemplate.isRemote() ? "yes" : "no")).append(newline));
     out.append(
         QString("  Update available: ").append((exportTemplate.updateAvailable() ? "yes" : "no")).append(newline));

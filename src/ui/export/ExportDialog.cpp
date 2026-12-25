@@ -15,7 +15,7 @@ const QString ExportDialog::KEY_VIDEOS_URL = "ExportDialog/VideosURL";
 ExportDialog::ExportDialog(QWidget* parent) : QDialog(parent), ui(new Ui::ExportDialog)
 {
     ui->setupUi(this);
-#ifdef Q_OS_MAC
+#ifdef Q_OS_MACOS
     setWindowFlags((windowFlags() & ~Qt::WindowType_Mask) | Qt::Sheet);
 #else
     setWindowFlags((windowFlags() & ~Qt::WindowType_Mask) | Qt::Dialog);
@@ -35,7 +35,7 @@ int ExportDialog::exec()
 {
     resetProgress();
 
-    QVector<ExportTemplate*> templates = ExportTemplateLoader::instance()->installedTemplates();
+    QVector<ExportTemplate*> templates = Manager::instance()->exportTemplateLoader()->installedTemplates();
     ui->btnExport->setEnabled(!templates.isEmpty() && 
         !ui->exportDir->text().isEmpty() && QDir(ui->exportDir->text()).exists());
 
@@ -89,7 +89,7 @@ void ExportDialog::onBtnExport()
         return;
     }
 
-    ExportTemplate* exportTemplate = ExportTemplateLoader::instance()->getTemplateByIdentifier(themeName());
+    ExportTemplate* exportTemplate = Manager::instance()->exportTemplateLoader()->getTemplateByIdentifier(themeName());
     if (exportTemplate == nullptr) {
         warnAboutInvalidTheme();
         return;
@@ -152,7 +152,7 @@ void ExportDialog::onThemeChanged()
 {
     resetProgress();
 
-    ExportTemplate* exportTemplate = ExportTemplateLoader::instance()->getTemplateByIdentifier(themeName());
+    ExportTemplate* exportTemplate = Manager::instance()->exportTemplateLoader()->getTemplateByIdentifier(themeName());
     if (exportTemplate == nullptr) {
         warnAboutInvalidTheme();
         return;

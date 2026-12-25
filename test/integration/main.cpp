@@ -6,6 +6,8 @@
 
 #include <QApplication>
 #include <QDir>
+#include <QSettings>
+#include <QTemporaryDir>
 #include <QtGlobal>
 
 // TODO: Combine main() with scraper_tests
@@ -22,12 +24,23 @@ Usage:
 
 Environment Variables:
   MEDIAELCH_UPDATE_REF_FILES  Set to true, and reference files will be updated.
-)cerr" << std::endl;
+)cerr" << '\n';
 }
 
 
 int main(int argc, char** argv)
 {
+    QTemporaryDir profile;
+    if (!profile.isValid()) {
+        std::cerr << "Could not create an isolated settings profile for integration tests.\n";
+        return 1;
+    }
+
+    qputenv("XDG_CONFIG_HOME", profile.filePath("config").toUtf8());
+    qputenv("XDG_CONFIG_DIRS", profile.filePath("system-config").toUtf8());
+    qputenv("XDG_DATA_HOME", profile.filePath("data").toUtf8());
+    qputenv("XDG_CACHE_HOME", profile.filePath("cache").toUtf8());
+
     // QDOmNode attributes are stored in a hash map and therefore
     // the order depends on a random seed; we need to set the seed
     // to get a deterministic output string
@@ -39,6 +52,14 @@ int main(int argc, char** argv)
 #endif
 
     QApplication app(argc, argv);
+    QCoreApplication::setOrganizationName("MediaElch");
+    QCoreApplication::setApplicationName("MediaElch Integration Tests");
+    QSettings::setDefaultFormat(QSettings::IniFormat);
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, profile.filePath("config"));
+    QSettings::setPath(QSettings::IniFormat, QSettings::SystemScope, profile.filePath("system-config"));
+    QSettings settings;
+    settings.setValue("AutoLoadStreamDetails", false);
+    settings.sync();
     registerAllMetaTypes();
     Catch::Session session; // NOLINT(clang-analyzer-core.uninitialized.UndefReturn)
 
@@ -77,7 +98,7 @@ int main(int argc, char** argv)
 
     } catch (const std::runtime_error& error) {
         std::cerr << "An exception was thrown:\n";
-        std::cerr << error.what() << std::endl;
+        std::cerr << error.what() << '\n';
         std::cerr.flush();
         return 1;
     }
@@ -90,9 +111,9 @@ int main(int argc, char** argv)
 
     const int result = session.run();
     if (result != 0) {
-        std::cerr << "An error occurred!" << std::endl;
+        std::cerr << "An error occurred!" << '\n';
         if (!test::shouldUpdateResourceFiles()) {
-            std::cerr << "Try updating ref files with MEDIAELCH_UPDATE_REF_FILES=1" << std::endl;
+            std::cerr << "Try updating ref files with MEDIAELCH_UPDATE_REF_FILES=1" << '\n';
         }
     }
 
